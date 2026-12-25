@@ -1,0 +1,49 @@
+.provider {
+  border-bottom: 1px solid var(--line);
+  padding: 26px 0;
+}
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.row button {
+  white-space: nowrap;
+}
+.row button span {
+  margin-left: 6px;
+}
+.provider details {
+  margin-top: 16px;
+  font-size: 15px;
+}
+.provider summary {
+  width: fit-content;
+  cursor: pointer;
+  font-weight: bold;
+}
+.provider ol {
+  color: var(--muted);
+  margin: 10px 0 0;
+  padding-left: 22px;
+  line-height: 1.9;
+}
+.provider code {
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+@media (max-width: 640px) {
+  .row {
+    display: block;
+  }
+  .row button {
+    margin-top: 6px;
+  }
+  .provider {
+    padding: 20px 0;
+  }
+  .provider details {
+    margin-top: 8px;
+  }
+}

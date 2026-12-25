@@ -1,0 +1,25 @@
+:root,
+[data-mode="dark"] {
+  --canvas: #151618;
+  --surface: #1c1d20;
+  --ink: #dcdbd8;
+  --muted: #a3a6ad;
+  --line: #37393e;
+  --mark: #c63247;
+  --accent: #f16b79;
+  --selection: #332025;
+  --plot: #db495d;
+  --secondary: #80848d;
+}
+[data-mode="light"] {
+  --canvas: #f7f7f5;
+  --surface: #ecedeb;
+  --ink: #222326;
+  --muted: #5d6169;
+  --line: #d1d3d5;
+  --mark: #b41932;
+  --accent: #aa1c33;
+  --selection: #f7e5e7;
+  --plot: #bd2941;
+  --secondary: #757a82;
+}

@@ -1,0 +1,27 @@
+{
+  "name": "forma",
+  "private": true,
+  "workspaces": [
+    "client",
+    "api",
+    "packages/contracts"
+  ],
+  "engines": {
+    "node": ">=24 <25"
+  },
+  "scripts": {
+    "dev": "npm run build -w @forma/contracts && concurrently -k -n contracts,api,client \"npm run dev -w @forma/contracts\" \"npm run dev -w api\" \"npm run dev -w client\"",
+    "build": "npm run build -w @forma/contracts && npm run build -w api && npm run build -w client",
+    "start": "concurrently -k -n api,client \"npm start -w api\" \"npm start -w client\"",
+    "typecheck": "npm run build -w @forma/contracts && npm run typecheck -w api && npm run typecheck -w client",
+    "lint": "biome lint .",
+    "db:up": "docker compose --env-file api/.env up -d --wait db",
+    "db:stop": "docker compose --env-file api/.env stop db"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.3.8",
+    "concurrently": "^9.2.1",
+    "typescript": "~5.9.3",
+    "@types/node": "^24.0.0"
+  }
+}

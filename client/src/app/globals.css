@@ -1,0 +1,129 @@
+@font-face {
+  font-family: Anton;
+  src: url(/assets/Anton.ttf);
+  font-display: swap;
+}
+@font-face {
+  font-family: Inter;
+  src: url(/assets/Inter_400Regular.ttf);
+  font-display: swap;
+}
+@font-face {
+  font-family: Inter;
+  src: url(/assets/Inter_700Bold.ttf);
+  font-weight: 700;
+  font-display: swap;
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  background: var(--canvas);
+  color: var(--ink);
+  font:
+    16px / 1.55 Inter,
+    Arial,
+    sans-serif;
+  letter-spacing: -0.3px;
+  max-width: 1180px;
+  padding: 0 6%;
+  margin: auto;
+}
+header,
+.logo,
+.theme {
+  display: flex;
+  align-items: center;
+}
+header {
+  justify-content: space-between;
+  height: 82px;
+  border-bottom: 1px solid var(--line);
+}
+.logo {
+  gap: 8px;
+  font:
+    bold italic 33px Arial,
+    sans-serif;
+  letter-spacing: -1.9px;
+  -webkit-text-stroke: 0.65px;
+}
+a,
+button {
+  color: var(--accent);
+  font: inherit;
+  font-weight: bold;
+}
+button {
+  border: none;
+  padding: 0;
+  background: none;
+  cursor: pointer;
+  min-height: 44px;
+}
+button:disabled {
+  color: var(--muted);
+  cursor: progress;
+}
+.theme {
+  color: var(--ink);
+  justify-content: center;
+  width: 44px;
+}
+.theme:hover,
+button:hover,
+a:hover {
+  color: var(--plot);
+}
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+}
+h1,
+h2,
+p {
+  margin: 0;
+}
+small,
+footer {
+  font: 12px / 1.4 monospace;
+  text-transform: uppercase;
+  letter-spacing: 1.55px;
+  color: var(--muted);
+}
+h1 {
+  font:
+    400 clamp(54px, 8.5vw, 100px) / 1.16 Anton,
+    Impact,
+    sans-serif;
+  text-transform: uppercase;
+  letter-spacing: -0.02em;
+  margin: 12px 0;
+}
+h1 span {
+  color: var(--plot);
+}
+h2 {
+  font-size: 22px;
+  letter-spacing: -0.8px;
+}
+p {
+  color: var(--muted);
+}
+footer {
+  padding: 24px 0 38px;
+}
+@media (max-width: 640px) {
+  header {
+    height: 68px;
+  }
+  body {
+    font-size: 15px;
+  }
+  h1 {
+    font-size: clamp(35px, 10.8vw, 60px);
+  }
+  h2 {
+    font-size: 20px;
+  }
+}

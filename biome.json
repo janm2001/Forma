@@ -1,0 +1,8 @@
+{
+  "javascript": { "parser": { "unsafeParameterDecoratorsEnabled": true } },
+  "files": {
+    "includes": ["**", "!!**/.next", "!!**/dist", "!!**/node_modules", "!!**/next-env.d.ts"]
+  },
+  "formatter": { "indentStyle": "space", "lineWidth": 100 },
+  "css": { "parser": { "cssModules": true } }
+}

@@ -1,0 +1,23 @@
+{
+  "name": "@forma/api",
+  "private": true,
+  "scripts": {
+    "build": "tsc",
+    "dev": "node --watch --require ts-node/register src/main.ts",
+    "start": "node dist/main.js",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@forma/contracts": "*",
+    "@nestjs/common": "^11.1.0",
+    "@nestjs/core": "^11.1.0",
+    "@nestjs/platform-express": "^11.1.0",
+    "reflect-metadata": "^0.2.2",
+    "rxjs": "^7.8.2",
+    "zod": "^4.1.0",
+    "dotenv": "^17.2.0"
+  },
+  "devDependencies": {
+    "ts-node": "^10.9.2"
+  }
+}
