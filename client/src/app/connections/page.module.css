@@ -1,0 +1,25 @@
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  border-bottom: 1px solid var(--line);
+  padding: 26px 0;
+}
+.row strong {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.row strong::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+@media (max-width: 640px) {
+  .row {
+    padding: 20px 0;
+  }
+}

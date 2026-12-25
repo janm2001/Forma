@@ -9,7 +9,7 @@ Use Node.js 24 LTS with npm. Open a terminal in the extracted Forma folder besid
 1. Run `npm ci` once. The root lockfile covers all three workspaces.
 2. For the optional Intervals.icu check, copy `api/.env.example` to `api/.env`. Leave an existing file in place. On macOS or Linux use `cp -n api/.env.example api/.env`. On Windows PowerShell use `if (!(Test-Path api/.env)) { Copy-Item api/.env.example api/.env }`.
 3. In a local editor, fill in `INTERVALS_API_KEY=` with the personal key from [Intervals.icu settings](https://intervals.icu/settings). Keep this file private. Never put the key in client code or a chat message.
-4. Start both apps with `npm run dev`. Wait for Nest to finish starting. Open [Forma](http://127.0.0.1:3000) and select **Check connection**. Stop with Ctrl+C. Restart after editing the environment file.
+4. Start both apps with `npm run dev`. Wait for Nest to finish starting. Open [Connections](http://127.0.0.1:3000/connections) and select **Check connection**. Stop with Ctrl+C. Restart after editing the environment file.
 
 The apps also start without an environment file. A missing key displays setup instructions. An **Online** indicator checks the local API only. **Profile access verified** means that Intervals.icu returned a recognizable athlete profile. Calendar writing and watch sync need separate verification later.
 
@@ -24,7 +24,7 @@ The apps also start without an environment file. A missing key displays setup in
 | compose.yaml                    | Optional local PostgreSQL 17 service                                             |
 | AGENTS.md                       | Engineering conventions and proposed future data model                           |
 
-Opening the page reads [local health](http://127.0.0.1:3001/api/health). The button invokes a Next server action, then a local POST to `/api/intervals/check`. With a key configured, Nest makes one read-only GET to `https://intervals.icu/api/v1/athlete/0` and returns only a status. No profile details or keys are stored in the browser. See the [API guide](https://forum.intervals.icu/t/api-access-to-intervals-icu/609/1) and [endpoint reference](https://intervals.icu/api-docs.html).
+Opening Connections reads [local health](http://127.0.0.1:3001/api/health). The button invokes a Next server action, then a local POST to `/api/intervals/check`. With a key configured, Nest makes one read-only GET to `https://intervals.icu/api/v1/athlete/0` and returns only a status. No profile details or keys are stored in the browser. See the [API guide](https://forum.intervals.icu/t/api-access-to-intervals-icu/609/1) and [endpoint reference](https://intervals.icu/api-docs.html).
 
 Keep both services on this computer. There is no login yet. Public hosting or LAN exposure needs authentication first. The responsive layout can be inspected with browser device emulation.
 
