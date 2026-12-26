@@ -8,10 +8,16 @@ const viewBoxes = {
   runners: "0 580 764 354",
 };
 
-export function PageHeading({ page }: { page: (typeof pages)[keyof typeof pages] }) {
+export function PageHeading({
+  page,
+  compact,
+}: {
+  compact?: boolean;
+  page: (typeof pages)[keyof typeof pages];
+}) {
   const { title, illustration } = page;
   return (
-    <div className={styles.heading}>
+    <div className={compact ? `${styles.heading} ${styles.compact}` : styles.heading}>
       <h1>
         {title}
         <span>.</span>
