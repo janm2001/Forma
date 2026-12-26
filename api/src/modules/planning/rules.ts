@@ -1,0 +1,93 @@
+import {
+  type JournalEntry,
+  type Phase,
+  type Presence,
+  type Principle,
+  type PrincipleRule,
+  phaseSchema,
+} from "@forma/contracts";
+import { preview } from "../workouts/preview";
+
+const phaseNames: Record<Phase, string> = {
+  general: "General",
+  supportive: "Race supportive",
+  specific: "Race specific",
+};
+const phases = phaseSchema.options;
+
+/** One workout per line. Empty lines are ignored. */
+export const workoutLines = (text: string) =>
+  text
+    .split("\n")
+    .map((line) => line.trim())
+    .filter(Boolean);
+
+function decided(rule: PrincipleRule, phase: Phase) {
+  if (rule.affects === "mileage") {
+    const { startPercent, endPercent } = rule.phases[phase];
+    return startPercent !== null && endPercent !== null;
+  }
+  if (rule.affects === "workouts") return workoutLines(rule.phases[phase]).length > 0;
+  return rule.phases[phase] !== null;
+}
+
+/** Lists what the planner would still need. An empty list means the principle can be turned on. */
+export function missingFrom({ races, rule }: Pick<Principle, "races" | "rule">): string[] {
+  if (!rule) return ["what it affects. Without that it stays a note"];
+  const missing: string[] = [];
+  if (!races.length) missing.push("at least one race");
+  if (!phases.some((phase) => decided(rule, phase))) missing.push("a value for at least one phase");
+  for (const phase of phases) {
+    if (rule.affects === "mileage") {
+      const { startPercent, endPercent } = rule.phases[phase];
+      if ((startPercent === null) !== (endPercent === null))
+        missing.push(`both percentages for ${phaseNames[phase]}`);
+    }
+    if (rule.affects === "workouts")
+      for (const line of workoutLines(rule.phases[phase])) {
+        const problem = preview({ rawText: line }).warnings.find(
+          ({ code }) => code !== "missingPace",
+        );
+        if (problem) missing.push(`a workout Forma understands instead of “${line}”`);
+      }
+  }
+  return missing;
+}
+
+function samePresence(a: Presence, b: Presence) {
+  if (a === null || b === null || a === b) return true;
+  // "include" agrees with any number of days except none.
+  return a !== 0 && b !== 0 && (a === "include" || b === "include");
+}
+function agrees(a: PrincipleRule, b: PrincipleRule, phase: Phase) {
+  if (!decided(a, phase) || !decided(b, phase)) return true;
+  if (a.affects === "training" && b.affects === "training")
+    return a.training !== b.training || samePresence(a.phases[phase], b.phases[phase]);
+  if (a.affects === "mileage" && b.affects === "mileage") {
+    const [x, y] = [a.phases[phase], b.phases[phase]];
+    return x.startPercent === y.startPercent && x.endPercent === y.endPercent;
+  }
+  if (
+    (a.affects === "easyDays" && b.affects === "easyDays") ||
+    (a.affects === "phaseWeeks" && b.affects === "phaseWeeks")
+  )
+    return a.phases[phase] === b.phases[phase];
+  // Lists of workouts add up, and different subjects never compete.
+  return true;
+}
+
+/** Finds the principles that give another answer for the same race and phase. */
+export function disagreements(
+  principle: Principle,
+  all: Principle[],
+): JournalEntry["disagreements"] {
+  const { key: own, rule, races: ownRaces } = principle;
+  if (!rule) return [];
+  return all.flatMap(({ key, title, source, active, races: others, rule: other }) => {
+    if (key === own || !other) return [];
+    const races = ownRaces.filter((race) => others.includes(race));
+    const different = phases.filter((phase) => !agrees(rule, other, phase));
+    if (!races.length || !different.length) return [];
+    return [{ key, title, source, active, races, phases: different }];
+  });
+}

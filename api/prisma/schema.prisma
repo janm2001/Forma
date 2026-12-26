@@ -138,3 +138,18 @@ model ActivityInterval {
 
   @@unique([activityId, sequence])
 }
+
+// One training decision in the athlete's journal.
+model CoachingPrinciple {
+  id        String   @id @default(uuid()) @db.Uuid
+  // Created by the client, so a repeated save cannot add the principle twice.
+  key       String   @unique
+  title     String
+  text      String   @default("") @map("why")
+  active    Boolean  @default(false)
+  revision  Int      @default(1)
+  // Source, link, races and the optional rule.
+  content   Json     @map("parameters") @db.JsonB
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+}

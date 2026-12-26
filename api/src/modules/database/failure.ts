@@ -8,11 +8,11 @@ export function storageFailure(error?: unknown) {
     pending
       ? {
           code: "migrationPending",
-          message: "The run library needs a database update. Run npm run migrate -w api.",
+          message: "Forma needs a database update. Run npm run migrate -w api.",
         }
       : {
           code: "databaseUnavailable",
-          message: "Run storage unavailable. Start the local database and try again.",
+          message: "The database is unavailable. Start the local database and try again.",
         },
   );
 }

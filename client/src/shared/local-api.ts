@@ -13,7 +13,12 @@ export async function callApi<T extends z.ZodType>(
     method = "GET",
     body,
     timeoutMs = 10000,
-  }: { action: string; method?: "GET" | "POST" | "PUT"; body?: unknown; timeoutMs?: number },
+  }: {
+    action: string;
+    method?: "GET" | "POST" | "PUT" | "DELETE";
+    body?: unknown;
+    timeoutMs?: number;
+  },
 ): Promise<{ data: z.infer<T> } | ApiFailure> {
   try {
     const response = await fetch(`http://127.0.0.1:3001/api/${path}`, {

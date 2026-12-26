@@ -1,6 +1,7 @@
 .header,
 .logo,
-.links {
+.links,
+.tools {
   display: flex;
   align-items: center;
 }
@@ -52,6 +53,19 @@
   height: 8px;
   border-radius: 50%;
   background: var(--accent);
+}
+.tools :where(a) {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  color: var(--ink);
+}
+.tools a:hover {
+  color: var(--plot);
+}
+.tools a[aria-current] {
+  color: var(--accent);
 }
 @media (max-width: 960px) {
   .header {

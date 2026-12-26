@@ -9,7 +9,7 @@ Use Node.js 24 LTS with npm. Open a terminal in the extracted Forma folder besid
 1. Run `npm ci` once. The root lockfile covers all three workspaces.
 2. For the optional Intervals.icu check, copy `api/.env.example` to `api/.env`. Leave an existing file in place. On macOS or Linux use `cp -n api/.env.example api/.env`. On Windows PowerShell use `if (!(Test-Path api/.env)) { Copy-Item api/.env.example api/.env }`.
 3. In a local editor, fill in `INTERVALS_API_KEY=` with the personal key from [Intervals.icu settings](https://intervals.icu/settings). Keep this file private. Never put the key in client code or a chat message.
-4. Start both apps with `npm run dev`. Wait for Nest to finish starting. Open [Overview](http://127.0.0.1:3000/). Use [Connections](http://127.0.0.1:3000/connections) to troubleshoot access. Stop with Ctrl+C. Restart after editing the environment file.
+4. Start both apps with `npm run dev`. Wait for Nest to finish starting. Open [Overview](http://127.0.0.1:3000/). Use [Connections](http://127.0.0.1:3000/connections), the link icon beside the theme switch, to troubleshoot access. Stop with Ctrl+C. Restart after editing the environment file.
 
 The apps also start without an environment file. A missing key displays setup instructions. An **Online** indicator checks the local API only. **Profile access verified** means that Intervals.icu returned a recognizable athlete profile. A profile check does not verify calendar writes or watch delivery.
 
@@ -61,6 +61,16 @@ Set `GARMIN_API_KEY` in `api/.env` to your [Garmin Connect Personal API](https:/
 - A session with reps opens with a pace graph. Each bar is a lap: width is time and height is average pace. Reps are red, the warm-up and cool-down are gray, recoveries are light gray, and the dashed line is the average rep pace. Hover, tap or use the arrow keys to read each bar. The full list of reps expands below it.
 - Open a session to edit its name, effort, surface, RPE and notes. These changes stay in Forma. The Personal API is read-only, so nothing is sent to Garmin Connect.
 
+## Coaching principles
+
+Run `npm run migrate -w api`, restart Forma and open [Principles](http://127.0.0.1:3000/principles). It is a journal of what you want in your training. The planner is not built yet. It will calculate plans from the principles that are on, without AI.
+
+- Write the principle in your own words. Then choose the races it is for, what it decides, and the answer for the General, Race supportive and Race specific phases.
+- A principle can decide a type of training (leave out, include or days a week), weekly mileage as a percent of your highest week, easy days between workouts, the length of each phase, or the workouts to use. Workouts use the same shorthand as Create workout, one per line.
+- **Draft** principles stay out of plans. **Turn on** needs at least one race and one phase. A principle that decides nothing is kept as a **Note**.
+- **Disagrees with** lists principles that give another answer for the same race and phase. A plan can only follow one of them. Lists of workouts never disagree.
+- **From** and **Link** record where the idea comes from.
+
 ## How it works
 
 | Location                        | Responsibility                                                                   |
@@ -69,12 +79,14 @@ Set `GARMIN_API_KEY` in `api/.env` to your [Garmin Connect Personal API](https:/
 | client/src/features/connections | Local health and shared sync status.    |
 | client/src/features/workouts    | Editor, suggested names, preview chart, pace inputs and review                   |
 | client/src/features/library | Workout library, session history charts and run editor |
+| client/src/features/principles | Principles journal and rule editor |
 | client/src/features/overview | Today, activity summaries and interactive Recharts graphs |
 | client/src/shared/sync.tsx | App-wide query cache, refresh and Zagreb date change |
 | api/src/modules/intervals | Provider access, multisport aggregation and wellness history |
 | api/src/modules/workouts        | Deterministic parsing, pace resolution, totals and Intervals.icu text          |
 | api/src/modules/garmin | Read-only Garmin access, FIT decoding and import |
 | api/src/modules/activities | Imported runs, rep interpretation, variations and edits |
+| api/src/modules/planning | Coaching principles, completeness checks and disagreements |
 | api                             | NestJS on loopback port 3001. Only this process reads the personal key.          |
 | packages/contracts              | Shared Zod response schemas and inferred TypeScript types                        |
 | compose.yaml                    | Optional local PostgreSQL 17 service                                             |
@@ -112,8 +124,11 @@ If the API is offline, check whether another process is using port 3001. If Inte
 
 - `POST /api/garmin/check` and `POST /api/garmin/import` require `X-Forma-Action` set to `check` or `import`. Both only read from Garmin.
 - `GET /api/activities?range=recent|all` and `GET /api/activities/:id` require the refresh header. `PUT /api/activities/:id` and `POST /api/activities/intent` require `edit` and the current revision.
+- `GET /api/planning/principles` requires the refresh header. `PUT` and `DELETE /api/planning/principles/:key` require `edit`. The key is a UUID made by the client. A save needs the current revision, or 0 for a new principle.
 
 ### Persistence and rollback
+
+The principles migration only adds the CoachingPrinciple table. Dropping it loses your principles, which are stored nowhere else.
 
 The Garmin migration only adds tables. Dropping them loses your notes and other edits. The runs themselves can be imported again while they are within 90 days.
 
