@@ -4,6 +4,8 @@ import { z } from "zod";
 import { env } from "../../config";
 import { calendarEventSchema, todayInZagreb } from "./calendar";
 
+import { activities, fitness, offset, overview, periods, sportName, wellness } from "./overview";
+
 const athlete = z.object({ id: z.union([z.string().min(1), z.number()]) });
 const profile = athlete.extend({
   name: z.string().nullish(),
@@ -61,8 +63,33 @@ export class IntervalsService {
     }
   }
 
+  async overview() {
+    const today = todayInZagreb();
+    const fields =
+      "id,name,type,start_date_local,moving_time,elapsed_time,distance,icu_training_load,total_elevation_gain";
+    const result = await this.request(
+      `/activities?oldest=${periods(today).oldest}&newest=${today}&fields=${fields}`,
+      activities,
+    );
+    return result.status === "connected"
+      ? { status: result.status, ...overview(today, result.value) }
+      : result;
+  }
+
+  async fitness() {
+    const today = todayInZagreb();
+    const result = await this.request(
+      `/wellness?oldest=${offset(today, -89)}&newest=${today}&fields=id,ctl,atl,ctlLoad,atlLoad`,
+      wellness,
+    );
+    return result.status === "connected"
+      ? { status: result.status, ...fitness(today, result.value) }
+      : result;
+  }
+
   async postRun(run: {
     uid: string;
+    name: string;
     eventId: number | null;
     localDate: string;
     description: string;
@@ -71,11 +98,12 @@ export class IntervalsService {
     return this.request(path, calendarEventSchema, {
       method: run.eventId === null ? "POST" : "PUT",
       body: JSON.stringify({
-        uid: run.uid,
+        ...(run.eventId === null ? { uid: run.uid, external_id: run.uid } : {}),
+        name: run.name,
         category: "WORKOUT",
         type: "Run",
         ...(run.eventId === null
-          ? { start_date_local: `${run.localDate}T00:00:00`, name: "Forma · Run", indoor: false }
+          ? { start_date_local: `${run.localDate}T00:00:00`, indoor: false }
           : {}),
         target: / Pace$/m.test(run.description) ? "PACE" : "AUTO",
         description: run.description,
@@ -89,11 +117,11 @@ export class IntervalsService {
   }
 
   async refresh(): Promise<IntervalsSnapshot> {
-    const account = await this.readToday(false);
+    const account = await this.readToday("profile");
     return account.status === "connected" ? account.value.snapshot : account;
   }
 
-  async readToday(includeDetails: boolean): Promise<
+  async readToday(mode: "profile" | "display" | "review"): Promise<
     ReadResult<{
       accountId: string;
       snapshot: Connected;
@@ -110,7 +138,9 @@ export class IntervalsService {
     const zones = run?.pace_zones ?? [];
     const validZones = zones.length <= 99 && zones.every((value, i) => value > (zones[i - 1] ?? 0));
     const localDate = todayInZagreb();
-    const fields = `id,name,type,category,start_date_local${includeDetails ? ",uid,description,push_errors" : ""}`;
+    let fields = "id,name,type,category,start_date_local";
+    if (mode !== "profile") fields += ",uid,external_id,description";
+    if (mode === "review") fields += ",push_errors";
     const [calendar, devices] = await Promise.all([
       this.request(
         `/events?oldest=${localDate}&newest=${localDate}&category=WORKOUT&fields=${fields}`,
@@ -135,8 +165,10 @@ export class IntervalsService {
       hasUploadFilters: !!person.icu_garmin_upload_filters?.length,
       workouts:
         planned?.map((event) => ({
+          id: event.id,
+          description: mode === "display" ? (event.description ?? undefined) : undefined,
           name: event.name || "Untitled workout",
-          sport: event.type || "Unspecified",
+          sport: sportName(event.type || "Unspecified"),
         })) ?? null,
     });
     if (snapshot.status !== "connected") return snapshot;

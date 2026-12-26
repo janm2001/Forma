@@ -1,3 +1,4 @@
+import { storedName } from "./delivery-plan";
 import {
   previewRequestSchema,
   type ReviewRequest,
@@ -22,13 +23,14 @@ export const staleSession = () =>
     message: "The workout changed or is already being sent. Refresh before trying again.",
   });
 
-export function savedRuns(rows: Session[]): SavedRun[] {
-  return rows.map(({ id, revision, prescription, delivery }) => ({
-    id,
-    revision,
-    state: delivery.state,
-    workout: previewRequestSchema.parse((prescription as Prisma.JsonObject).workout),
-  }));
+export function savedRun(row: Session): SavedRun {
+  return {
+    id: row.id,
+    name: storedName(row),
+    revision: row.revision,
+    state: row.delivery.state,
+    workout: previewRequestSchema.parse((row.prescription as Prisma.JsonObject).workout),
+  };
 }
 
 @Injectable()
@@ -65,6 +67,7 @@ export class SessionStore {
   ) {
     const lastAttemptAt = new Date();
     const prescription = {
+      name: input.name,
       workout: input.workout,
       definition: workout.definition,
       intervalsText: input.intervalsText,
@@ -96,7 +99,7 @@ export class SessionStore {
           });
         }
         const { delivery, revision, id } = existing;
-        const changed = existing.fingerprint !== fingerprint;
+        const changed = existing.fingerprint !== fingerprint || storedName(existing) !== input.name;
         // A compare-and-swap also guards retries of the same revision across tabs.
         const claim = await tx.workoutDelivery.updateMany({
           where: {

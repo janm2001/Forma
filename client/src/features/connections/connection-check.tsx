@@ -1,8 +1,7 @@
 "use client";
 
 import type { Health } from "@forma/contracts";
-import { useActionState } from "react";
-import { checkIntervals } from "./api";
+import { useSync } from "@/shared/sync";
 import styles from "./connection-check.module.css";
 
 const messages = {
@@ -10,14 +9,16 @@ const messages = {
   missing: "No key found. Set INTERVALS_API_KEY in api/.env and restart Forma.",
   ready: "Key configured. Check access to your athlete profile.",
   offline: "Can’t reach the local API. Restart Forma and retry.",
-  connected: "Profile access verified. No workouts have been sent.",
+  connected: "Profile access verified. Sync only reads your data.",
   rejected: "Access denied. Check your key and account permissions.",
   limited: "Intervals.icu is limiting requests. Try again later.",
   unavailable: "Couldn’t verify access. Check your network and try again.",
 };
 
 export function ConnectionCheck({ health }: { health: Health | null }) {
-  const [result, check, pending] = useActionState(checkIntervals, null);
+  const { today, refresh } = useSync();
+  const pending = today.isFetching;
+  const result = today.error?.status ?? today.data?.status;
   const state = result ?? (!health ? "offline" : health.intervalsConfigured ? "ready" : "setup");
   return (
     <div className={styles.provider}>
@@ -26,12 +27,12 @@ export function ConnectionCheck({ health }: { health: Health | null }) {
           <h2>Intervals.icu</h2>
           <p aria-live="polite">{pending ? "Checking profile access…" : messages[state]}</p>
         </div>
-        <form action={check}>
-          <button type="submit" disabled={pending}>
+        <div>
+          <button type="button" onClick={() => void refresh()} disabled={pending}>
             {pending ? "Checking…" : state === "connected" ? "Check again" : "Check connection"}{" "}
             <span aria-hidden="true">→</span>
           </button>
-        </form>
+        </div>
       </div>
       <details open={state === "setup" || state === "missing" || state === "rejected"}>
         <summary>How to connect</summary>
@@ -47,9 +48,7 @@ export function ConnectionCheck({ health }: { health: Health | null }) {
             Copy <code>api/.env.example</code> to <code>api/.env</code> if needed. Set{" "}
             <code>INTERVALS_API_KEY</code> in that file.
           </li>
-          <li>
-            Restart Forma and select <b>Check connection</b>.
-          </li>
+          <li>Restart Forma. Your profile will sync automatically.</li>
         </ol>
       </details>
     </div>

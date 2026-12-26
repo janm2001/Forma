@@ -44,16 +44,18 @@ const group = z.object({
     .object({
       role: z.literal("recovery"),
       duration,
-      kind: z.enum(["jog", "recovery"]),
+      kind: z.enum(["jog", "recovery", "off"]),
     })
     .nullable(),
   recoverAfterLast: z.boolean(),
 });
 const totals = z.object({ distanceM: z.int().nonnegative(), durationS: z.int().nonnegative() });
+export const stepsSchema = z.array(z.union([simple, group]));
 export const previewSchema = z.object({
+  suggestedName: z.string(),
   intervalsText: z.string().nullable(),
   rawText: z.string(),
-  definition: z.object({ version: z.literal(1), steps: z.array(z.union([simple, group])) }),
+  definition: z.object({ version: z.literal(1), steps: stepsSchema }),
   totals: z.object({
     work: totals,
     recovery: totals,
@@ -102,7 +104,14 @@ export const sessionRefSchema = z.strictObject({
 });
 export type SessionRef = z.infer<typeof sessionRefSchema>;
 
+export const workoutNameSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(120)
+  .regex(/^[^\r\n]+$/);
 export const reviewRequestSchema = z.strictObject({
+  name: workoutNameSchema,
   session: sessionRefSchema.optional(),
   localDate: z.iso.date(),
   workout: previewRequestSchema,
@@ -111,6 +120,7 @@ export const reviewRequestSchema = z.strictObject({
 export type ReviewRequest = z.infer<typeof reviewRequestSchema>;
 
 export const savedRunSchema = sessionRefSchema.extend({
+  name: workoutNameSchema,
   workout: previewRequestSchema,
   state: z.enum(["POSTING", "UNCERTAIN", "FAILED", "POSTED"]),
 });

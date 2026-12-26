@@ -1,4 +1,4 @@
-import { savedRunSchema } from "./workouts";
+import { savedRunSchema, stepsSchema } from "./workouts";
 import { z } from "zod";
 
 export const healthSchema = z.object({
@@ -13,6 +13,7 @@ export const connectionSchema = z.object({
 export type Health = z.infer<typeof healthSchema>;
 export type Connection = z.infer<typeof connectionSchema>;
 export * from "./workouts";
+export * from "./overview";
 
 export const intervalsSnapshotSchema = z.union([
   z.object({ status: connectionSchema.shape.status.exclude(["connected"]) }),
@@ -26,7 +27,19 @@ export const intervalsSnapshotSchema = z.union([
     uploadWorkouts: z.boolean().nullable(),
     hasUploadFilters: z.boolean(),
     sessions: z.array(savedRunSchema).optional(),
-    workouts: z.array(z.object({ name: z.string(), sport: z.string() })).nullable(),
+    workouts: z
+      .array(
+        z.object({
+          id: z.int(),
+          name: z.string(),
+          sport: z.string(),
+          description: z.string().optional(),
+          sessionId: z.uuid().optional(),
+          identifierMismatch: z.boolean().optional(),
+          steps: stepsSchema.optional(),
+        }),
+      )
+      .nullable(),
   }),
 ]);
 export type IntervalsSnapshot = z.infer<typeof intervalsSnapshotSchema>;

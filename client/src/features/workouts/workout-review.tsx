@@ -6,7 +6,8 @@ import type {
   WorkoutPreview,
 } from "@forma/contracts";
 import { useRef, useState, useTransition } from "react";
-import { CalendarStatus, errors } from "./intervals-panel";
+import { errors } from "@/shared/sync";
+import { CalendarStatus } from "./intervals-panel";
 import { checkCalendar, sendToday } from "./refresh";
 import { Steps } from "./workout-preview";
 import styles from "./workouts.module.css";
@@ -62,6 +63,7 @@ function SyncStatus({ error }: { error: boolean }) {
 }
 
 export function WorkoutReview({
+  name,
   date,
   today,
   data,
@@ -70,6 +72,7 @@ export function WorkoutReview({
   session,
   onPosted,
 }: {
+  name: string;
   date: string;
   today: string;
   data: WorkoutPreview;
@@ -90,11 +93,12 @@ export function WorkoutReview({
   const action = result?.delivery?.action;
   const found = result?.calendar === "matched" || result?.calendar === "multiple";
   const busy = checking || sending;
-  const changed = request?.localDate !== date || request?.intervalsText !== text;
+  const changed =
+    request?.name !== name || request?.localDate !== date || request?.intervalsText !== text;
 
   function check() {
     if (!text || !ready || !date || busy) return;
-    const input = { localDate: date, workout, intervalsText: text, session };
+    const input = { name, localDate: date, workout, intervalsText: text, session };
     setRequest(input);
     setResult(null);
     setReceipt(null);
@@ -159,6 +163,7 @@ export function WorkoutReview({
             Back to editor
           </button>
         </div>
+        <h3>{name}</h3>
         <Steps steps={data.definition.steps} />
         <div className={styles.row}>
           <strong>Intervals.icu</strong>

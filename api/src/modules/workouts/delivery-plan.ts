@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import type { ReviewRequest, ReviewResult } from "@forma/contracts";
 import { z } from "zod";
-import { type CalendarEvent, sameWorkout } from "../intervals/calendar";
+import { type CalendarEvent, identifiesRun, sameWorkout } from "../intervals/calendar";
 import type { Session } from "./session-store";
 
 type Action = NonNullable<ReviewResult["delivery"]>["action"];
@@ -17,7 +17,12 @@ export function fingerprint(text: string) {
 }
 
 const blocked = (message: string): Plan => ({ action: "blocked", message });
-const storedText = z.object({ intervalsText: z.string() });
+// Sessions written before custom names were always posted under this title.
+const storedText = z.object({ intervalsText: z.string(), name: z.string().default("Forma · Run") });
+
+export function storedName(session: Session) {
+  return storedText.parse(session.prescription).name;
+}
 
 export function planDelivery(
   input: ReviewRequest,
@@ -28,15 +33,16 @@ export function planDelivery(
   const same = sessions.find((row) => row.fingerprint === hash);
   const selected = input.session;
   const session = selected ? sessions.find((row) => row.id === selected.id) : same;
-  if (selected && (!session || (selected.revision !== session.revision && session !== same))) {
+  if (selected && (!session || selected.revision !== session.revision)) {
     return blocked("This edit is out of date. Refresh and load the saved run again.");
   }
   if (same && session !== same) return blocked("Another Forma session already has these steps.");
   const matches = events.filter((event) => sameWorkout(event, input.intervalsText));
-  if (
-    matches.some((event) => event.uid !== session?.delivery.uid) ||
-    (!session && matches.length)
-  ) {
+  if (matches.some((event) => !session || !identifiesRun(event, session.delivery.uid))) {
+    if (session === same && session)
+      return blocked(
+        "Matching steps have a different calendar identifier. Check Intervals.icu before editing or retrying.",
+      );
     return blocked("These steps are already on today’s calendar. No duplicate will be added.");
   }
   if (!session) {
@@ -52,8 +58,10 @@ export function planDelivery(
     };
   }
 
+  const unchanged = session === same && storedName(session) === input.name;
+  if (!selected && !unchanged) return blocked("Load the saved run to rename it.");
   const d = session.delivery;
-  const owned = events.filter((event) => event.uid === d.uid);
+  const owned = events.filter((event) => identifiesRun(event, d.uid));
   const remote = owned[0];
   if (
     owned.length > 1 ||
@@ -68,7 +76,12 @@ export function planDelivery(
     return blocked("A send is in progress. Check again in 30 seconds.");
   }
 
-  if (remote && sameWorkout(remote, input.intervalsText) && session === same) {
+  if (
+    remote &&
+    unchanged &&
+    remote.name === input.name &&
+    sameWorkout(remote, input.intervalsText)
+  ) {
     return d.state === "POSTED"
       ? {
           action: "posted",
@@ -89,14 +102,18 @@ export function planDelivery(
     const previous = storedText.safeParse(
       accepted === session.revision ? session.prescription : history[(accepted ?? 0) - 1],
     );
-    if (!previous.success || !sameWorkout(remote, previous.data.intervalsText)) {
+    if (
+      !previous.success ||
+      remote.name !== previous.data.name ||
+      !sameWorkout(remote, previous.data.intervalsText)
+    ) {
       return blocked(
-        "This event was changed outside Forma. Check its current steps in Intervals.icu.",
+        "This event was changed outside Forma. Check its name and steps in Intervals.icu.",
       );
     }
   }
 
-  if (session === same) {
+  if (unchanged) {
     return {
       action: "retry",
       session,
@@ -105,14 +122,14 @@ export function planDelivery(
     };
   }
   if (d.state === "POSTING" || d.state === "UNCERTAIN") {
-    return blocked("Load and resolve the previous attempt before changing the steps.");
+    return blocked("Load and resolve the previous attempt before editing the run.");
   }
   return {
     action: remote ? "update" : "create",
     session,
     remote,
     message: remote
-      ? "This replaces the steps of the loaded run on Intervals.icu."
+      ? "This updates the loaded run on Intervals.icu."
       : "This sends the edited run for the first time.",
   };
 }

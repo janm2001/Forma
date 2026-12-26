@@ -1,0 +1,54 @@
+.sync {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.sync span::before {
+  content: "";
+  display: inline-block;
+  vertical-align: middle;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  margin-right: 8px;
+  background: #45ac85;
+}
+.sync span[data-failed="true"]::before {
+  background: var(--accent);
+}
+.sync button {
+  white-space: nowrap;
+  color: var(--muted);
+}
+.sync button:hover {
+  color: var(--accent);
+}
+.sync[data-compact="true"] {
+  display: block;
+  line-height: 1.55;
+  font-size: 14px;
+}
+.sync[data-compact="true"] span {
+  display: block;
+}
+.sync[data-compact="true"] span::first-line {
+  font-weight: 700;
+  color: var(--ink);
+  font-size: 17px;
+}
+.sync[data-compact="true"] button {
+  min-height: 32px;
+  color: var(--accent);
+}
+@media (max-width: 640px) {
+  .sync[data-compact="true"] {
+    font-size: 12px;
+  }
+  .sync[data-compact="true"] span::first-line {
+    font-size: 14px;
+  }
+}
