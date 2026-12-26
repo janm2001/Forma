@@ -4,6 +4,7 @@ import { z } from "zod";
 export const healthSchema = z.object({
   status: z.literal("ok"),
   intervalsConfigured: z.boolean(),
+  garminConfigured: z.boolean(),
 });
 
 export const connectionSchema = z.object({
@@ -12,6 +13,7 @@ export const connectionSchema = z.object({
 
 export type Health = z.infer<typeof healthSchema>;
 export type Connection = z.infer<typeof connectionSchema>;
+export * from "./activities";
 export * from "./workouts";
 export * from "./overview";
 

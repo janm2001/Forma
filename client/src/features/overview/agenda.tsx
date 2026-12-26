@@ -47,7 +47,7 @@ export function Today({ plans, completed }: { plans?: Plans; completed?: Activit
     <section className={styles.session}>
       <div className={styles.row}>
         <span className={styles.mono}>Today’s session</span>
-        <Link href="/workouts">＋ Create workout</Link>
+        <Link href="/workouts?view=create">＋ Create workout</Link>
       </div>
       {!plans?.length && (
         <div className={styles.featured}>

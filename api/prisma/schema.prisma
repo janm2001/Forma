@@ -54,3 +54,87 @@ model WorkoutDelivery {
   @@unique([plannedSessionId, provider])
   @@unique([provider, remoteEventId])
 }
+
+// A Garmin account owns imported evidence independently of workout delivery.
+model GarminAccount {
+  id                   String             @id @default(uuid()) @db.Uuid
+  externalId           String             @unique
+  lastSuccessfulPullAt DateTime?          @db.Timestamptz(3)
+  activities           ImportedActivity[]
+}
+
+enum DetailState {
+  SUMMARY
+  COMPLETE
+}
+
+model ImportedActivity {
+  id          String             @id @default(uuid()) @db.Uuid
+  accountId   String             @db.Uuid
+  account     GarminAccount      @relation(fields: [accountId], references: [id], onDelete: Restrict)
+  externalId  String
+  name        String
+  startedAt   DateTime           @db.Timestamptz(3)
+  localDate   DateTime           @db.Date
+  sport       String
+  distanceM   Float?
+  timerS      Float?
+  avgHrBpm    Float?
+  fileHash    String?
+  detailState DetailState
+  revision    Int                @default(1)
+  intent      String?
+  sets        Json               @default("[]") @db.JsonB
+  notes       String?
+  rpe         Int?
+  surface     String?
+  importedAt  DateTime           @default(now()) @db.Timestamptz(3)
+  laps        SourceLap[]
+  intervals   ActivityInterval[]
+
+  @@unique([accountId, externalId])
+  @@unique([accountId, fileHash])
+  @@index([accountId, localDate])
+}
+
+// Garmin's record. Edits never change these rows.
+model SourceLap {
+  id               String           @id @default(uuid()) @db.Uuid
+  activityId       String           @db.Uuid
+  activity         ImportedActivity @relation(fields: [activityId], references: [id], onDelete: Cascade)
+  sequence         Int
+  distanceM        Float?
+  timerS           Float?
+  avgHrBpm         Float?
+  intensity        String?
+  trigger          String?
+  stepIndex        Int?
+  repeatIndex      Int?
+  plannedCount     Int?
+  plannedDistanceM Float?
+  plannedDurationS Float?
+
+  @@unique([activityId, sequence])
+}
+
+enum IntervalRole {
+  warmup
+  work
+  recovery
+  cooldown
+  unknown
+}
+
+// An interpreted rep or recovery covering consecutive source laps.
+model ActivityInterval {
+  id         String           @id @default(uuid()) @db.Uuid
+  activityId String           @db.Uuid
+  activity   ImportedActivity @relation(fields: [activityId], references: [id], onDelete: Cascade)
+  sequence   Int
+  setIndex   Int?
+  role       IntervalRole
+  firstLap   Int
+  lastLap    Int
+
+  @@unique([activityId, sequence])
+}

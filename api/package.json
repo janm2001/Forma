@@ -14,12 +14,14 @@
   },
   "dependencies": {
     "@forma/contracts": "*",
+    "@garmin/fitsdk": "^21.223.0",
     "@nestjs/common": "^11.1.0",
     "@nestjs/core": "^11.1.0",
     "@nestjs/platform-express": "^11.1.0",
     "@prisma/adapter-pg": "7.10.1",
     "@prisma/client": "7.10.1",
     "dotenv": "^17.2.0",
+    "fflate": "^0.8.4",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.2",
     "zod": "^4.1.0"

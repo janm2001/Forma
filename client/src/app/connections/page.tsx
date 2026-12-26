@@ -1,5 +1,6 @@
 import { readHealth } from "@/features/connections/api";
 import { ConnectionCheck } from "@/features/connections/connection-check";
+import { GarminCheck } from "@/features/library";
 import { PageHeading } from "../page-heading";
 import { pages } from "../pages";
 import styles from "./page.module.css";
@@ -24,6 +25,7 @@ export default async function ConnectionsPage() {
           {health ? <strong>Online</strong> : <a href={pages.connections.href}>Retry</a>}
         </div>
         <ConnectionCheck health={health} />
+        <GarminCheck health={health} />
       </section>
       <footer>Forma &nbsp; / &nbsp; Personal workspace</footer>
     </>

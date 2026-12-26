@@ -7,6 +7,10 @@ export class HealthController {
   @Get()
   @Header("Cache-Control", "no-store")
   read(): Health {
-    return { status: "ok", intervalsConfigured: Boolean(env.INTERVALS_API_KEY) };
+    return {
+      status: "ok",
+      intervalsConfigured: Boolean(env.INTERVALS_API_KEY),
+      garminConfigured: Boolean(env.GARMIN_API_KEY),
+    };
   }
 }
