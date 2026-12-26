@@ -45,6 +45,7 @@
   width: 25%;
   height: clamp(78px, 12vw, 130px);
 }
+.compact .athlete,
 .compact .coach {
   width: auto;
   height: 100%;

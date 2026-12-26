@@ -4,6 +4,7 @@ import {
   Inject,
   ForbiddenException,
   Header,
+  Get,
   Headers,
   HttpCode,
   Post,
@@ -13,6 +14,20 @@ import { IntervalsService } from "./intervals.service";
 @Controller("intervals")
 export class IntervalsController {
   constructor(@Inject(IntervalsService) private readonly intervals: IntervalsService) {}
+
+  @Get("overview")
+  @Header("Cache-Control", "no-store")
+  overview(@Headers("x-forma-action") action: string | undefined) {
+    if (action !== "refresh") throw new ForbiddenException();
+    return this.intervals.overview();
+  }
+
+  @Get("fitness")
+  @Header("Cache-Control", "no-store")
+  fitness(@Headers("x-forma-action") action: string | undefined) {
+    if (action !== "refresh") throw new ForbiddenException();
+    return this.intervals.fitness();
+  }
 
   @Post("check")
   @HttpCode(200)

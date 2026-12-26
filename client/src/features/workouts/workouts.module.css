@@ -336,3 +336,26 @@
   font-weight: bold;
   color: var(--muted);
 }
+
+.name {
+  display: block;
+  width: 100%;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--secondary);
+  border-radius: 9px;
+  padding: 12px 16px;
+  margin: 0 0 16px;
+  font: inherit;
+  font-weight: bold;
+}
+.editor label[for] {
+  font-size: 14px;
+  font-weight: bold;
+}
+.editor .row button {
+  font-size: 14px;
+}
+.editor .entry {
+  margin-top: 6px;
+}

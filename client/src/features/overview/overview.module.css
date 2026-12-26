@@ -1,0 +1,585 @@
+.dashboard {
+  --blue: #62aeff;
+  --purple: #bf91ff;
+  --green: #4fc391;
+  --gold: #efb95b;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+  padding-bottom: 42px;
+  scroll-margin-top: 82px;
+  --display: Anton, Impact, sans-serif;
+  --border: 1px solid var(--line);
+  --gutter: clamp(24px, 3.55vw, 52px);
+}
+:global([data-mode="light"]) .dashboard {
+  --blue: #176bc3;
+  --purple: #8340bf;
+  --green: #087a51;
+  --gold: #b27910;
+}
+.dashboard i {
+  display: inline-block;
+  margin-right: 8px;
+  width: 9px;
+  height: 9px;
+  border-radius: 2px;
+}
+.totals,
+.metrics {
+  display: grid;
+  grid-template-columns: 1.55fr 1.15fr 0.9fr auto;
+  margin: 17px 0;
+  gap: 6px;
+}
+.totals dd,
+.metrics strong {
+  margin: 4px 0 0;
+  font:
+    400 clamp(19px, 2.1vw, 27px) / 1.2 Anton,
+    sans-serif;
+  white-space: nowrap;
+}
+.sport {
+  padding: 9px 0;
+  border-top: 1px solid var(--line);
+  font-size: 14px;
+}
+.sport strong {
+  flex: 1;
+}
+.sport b {
+  text-align: right;
+  min-width: 72px;
+}
+.chart {
+  font-size: 12px;
+  isolation: isolate;
+}
+.chart text {
+  fill: var(--muted);
+}
+.tooltip {
+  background: var(--canvas);
+  border: 1px solid var(--secondary);
+  border-radius: 6px;
+  font-size: 13px;
+  color: var(--ink);
+  padding: 9px 12px;
+  line-height: 1.6;
+  min-width: 140px;
+}
+.metrics {
+  grid-template-columns: repeat(4, 1fr);
+  margin: 18px 0 8px;
+}
+.metrics button {
+  text-align: left;
+  font-size: 14px;
+  border-bottom: 2px solid currentColor;
+  padding: 6px 0 10px;
+}
+.metrics button[aria-pressed="false"] {
+  border-bottom: 2px dashed var(--line);
+}
+.metrics strong {
+  display: block;
+  font-size: clamp(25px, 3vw, 34px);
+}
+:global(body):has(.dashboard) {
+  max-width: 1536px;
+  padding-inline: 5%;
+}
+.dashboard a,
+.dashboard summary {
+  cursor: pointer;
+  text-decoration: none;
+  font-size: 15px;
+}
+.dashboard :where(a, summary):where(:hover) {
+  text-decoration: underline;
+}
+.dashboard h2 {
+  font: 400 clamp(32px, 3.5vw, 48px) / 1.15 var(--display);
+  text-transform: uppercase;
+  letter-spacing: -0.02em;
+}
+.mono,
+.kicker,
+.week time,
+.log :where(thead) th {
+  font:
+    13px / 1.45 "SFMono-Regular",
+    monospace;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 1.35px;
+}
+.hero,
+.row,
+.foot,
+.strip,
+.sport,
+.logTitle {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  justify-content: space-between;
+}
+.hero {
+  min-height: 180px;
+  padding: 24px 0;
+}
+.hero h1 {
+  font-size: clamp(48px, 5.9vw, 88px);
+  margin: 0;
+}
+.hero b {
+  font-weight: 400;
+}
+.hero > :last-child {
+  width: 23%;
+}
+.kicker {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 11px;
+}
+.kicker::before {
+  content: "";
+  width: 24px;
+  height: 2px;
+  background: var(--plot);
+}
+.strip {
+  padding: 8px 18px;
+  min-height: 60px;
+  background: var(--surface);
+  border-block: var(--border);
+}
+.strip code {
+  flex: 1;
+  margin-left: 12px;
+}
+.strip b {
+  color: var(--accent);
+  margin-right: 8px;
+}
+.strip a,
+.foot a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+}
+.agenda,
+.summaries {
+  display: grid;
+  grid-template-columns: 55% 45%;
+  margin: 40px 0;
+}
+.agenda > div,
+.summaries > section {
+  min-width: 0;
+}
+.agenda > div:where(:first-child),
+.summaries > section:where(:first-child) {
+  padding-right: var(--gutter);
+}
+.agenda > div + div,
+.summaries > section + section {
+  padding-left: var(--gutter);
+  border-left: var(--border);
+}
+.week > .row {
+  padding-bottom: 18px;
+  border-bottom: var(--border);
+}
+.row > span:where(:last-child),
+.foot > span,
+.sport span,
+.note,
+.totals dt,
+.logTitle span {
+  color: var(--muted);
+}
+.row > span:where(:last-child),
+.sport span,
+.sport b {
+  white-space: nowrap;
+}
+.week ol {
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.week li {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 36px minmax(85px, 20%) minmax(0, 1fr);
+  padding: 10px 16px;
+  min-height: 62px;
+  font-size: 17px;
+  border-bottom: var(--border);
+}
+.week time {
+  font-size: 15px;
+  letter-spacing: 0.5px;
+}
+.week li[aria-current] {
+  background: var(--selection);
+  box-shadow: inset 3px 0 var(--plot);
+}
+.week li[aria-current] time,
+.week li[aria-current] > span,
+.warning {
+  color: var(--accent);
+}
+.week li .row + .row {
+  margin-top: 8px;
+}
+.week li .row span:last-child {
+  font-size: 15px;
+}
+.foot {
+  padding-top: 10px;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+
+.session h2 {
+  font-size: clamp(38px, 4vw, 56px);
+  margin: 12px 0 7px;
+}
+.session p {
+  font-size: 17px;
+}
+.session :where(.row) a {
+  color: var(--muted);
+  font-weight: 400;
+}
+.session article + article,
+.completed {
+  border-top: var(--border);
+  padding-top: 14px;
+  margin-top: 14px;
+}
+.session .foot {
+  border-top: var(--border);
+}
+.instructions {
+  white-space: pre-wrap;
+}
+.warning p {
+  font-size: 14px;
+}
+.completed .mono {
+  margin-bottom: 6px;
+}
+.completed p {
+  font-size: 15px;
+}
+.runner {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  height: clamp(196px, 17vw, 260px);
+  margin: 10px 0;
+}
+.runner::before {
+  content: "";
+  position: absolute;
+  inset: 6% 36% 6% 39%;
+  transform: skewX(-35deg);
+  background: var(--mark);
+  opacity: 0.75;
+}
+.runner svg {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  filter: saturate(0.74);
+}
+.runner svg:last-child {
+  width: auto;
+  left: 50%;
+  transform: translateX(-50%);
+}
+.runner svg:first-child {
+  height: 74%;
+  top: 13%;
+  z-index: -1;
+}
+.summaries,
+.wellness {
+  border-top: var(--border);
+  padding-top: 34px;
+}
+.summaries {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.summaries h2,
+.wellness h2,
+.logTitle h2 {
+  font-size: clamp(28px, 2.7vw, 36px);
+}
+.summaries .foot {
+  border-top: var(--border);
+}
+.totals dt,
+.note {
+  font-size: 14px;
+}
+.note {
+  margin: 8px 0;
+}
+.filters {
+  display: flex;
+  gap: clamp(20px, 3.5vw, 50px);
+  border-bottom: var(--border);
+  flex-wrap: wrap;
+  row-gap: 0;
+}
+.filters a {
+  display: flex;
+  align-items: center;
+  min-height: 62px;
+  padding-top: 3px;
+  border-bottom: 3px solid transparent;
+  color: var(--muted);
+  font-size: 16px;
+  font-weight: 400;
+}
+.filters a[aria-current] {
+  border-color: var(--plot);
+  color: var(--ink);
+  font-weight: 700;
+}
+.logTitle {
+  margin: 28px 0 12px;
+}
+.log {
+  width: 100%;
+  border-spacing: 0;
+  text-align: left;
+}
+.log th,
+.log td {
+  text-align: right;
+  padding: 10px 14px;
+  border-bottom: var(--border);
+}
+.log thead th {
+  position: sticky;
+  top: 0;
+  background: var(--canvas);
+  z-index: 1;
+  font-size: 12px;
+}
+.log :is(td, th):nth-child(-n + 3) {
+  text-align: left;
+}
+.log tbody th {
+  font-weight: 400;
+  width: 32%;
+}
+.log td:not(.wide) {
+  white-space: nowrap;
+}
+.log small {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+}
+.log .narrow {
+  display: none;
+}
+.log tbody tr:hover {
+  background: var(--selection);
+  box-shadow: inset 3px 0 var(--plot);
+}
+@media (max-width: 960px) {
+  :global(body):has(.dashboard) {
+    max-width: 660px;
+  }
+  .agenda,
+  .summaries {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    margin: 22px 0;
+  }
+  .agenda {
+    flex-direction: column-reverse;
+  }
+  .agenda > div:where(:first-child),
+  .summaries > section:where(:first-child) {
+    padding-right: 0;
+  }
+  .agenda > div + div,
+  .summaries > section + section {
+    padding-left: 0;
+    border-left: none;
+  }
+  .hero {
+    min-height: 114px;
+    padding: 10px 0;
+  }
+  .hero h1 {
+    font-size: clamp(29px, 9vw, 46px);
+    line-height: 1.1;
+  }
+  .hero h1 span {
+    display: block;
+  }
+  .hero b,
+  .runner svg:first-child,
+  .wide {
+    display: none;
+  }
+  .hero > :last-child {
+    width: 35%;
+  }
+  .kicker {
+    gap: 7px;
+    margin-bottom: 8px;
+    font-size: 10px;
+    letter-spacing: 1px;
+  }
+  .kicker::before {
+    width: 13px;
+  }
+  .featured {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 42%;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 12px;
+  }
+  .runner {
+    height: 122px;
+    grid-column: 2;
+    margin: 0;
+  }
+  .row,
+  .foot {
+    gap: 8px;
+  }
+  .session h2,
+  .dashboard h2 {
+    font-size: clamp(27px, 7vw, 34px);
+  }
+  .session p {
+    font-size: 14px;
+  }
+  .week li {
+    min-height: 44px;
+    font-size: 14px;
+    padding: 8px;
+    grid-template-columns: 25px 74px minmax(0, 1fr);
+  }
+  .week time,
+  .mono {
+    font-size: 11px;
+  }
+  .week > .row span,
+  .week li .row span:last-child {
+    font-size: 12px;
+  }
+  .week > .row {
+    padding-bottom: 10px;
+  }
+
+  .log .narrow {
+    display: block;
+  }
+  .log {
+    font-size: 14px;
+  }
+  .log th,
+  .log td {
+    padding: 9px 5px;
+  }
+  .log thead th {
+    font-size: 10px;
+    letter-spacing: 0.5px;
+  }
+
+  .filters {
+    gap: 0 12px;
+    justify-content: space-between;
+  }
+  .filters a {
+    min-height: 46px;
+    font-size: 14px;
+  }
+  .summaries,
+  .wellness {
+    padding-top: 20px;
+  }
+}
+@media (max-width: 550px) {
+  .strip {
+    min-height: 46px;
+    gap: 6px;
+    padding: 0 9px;
+  }
+  .strip code {
+    font-size: 12px;
+    margin: 0;
+  }
+  .strip :where(code) span {
+    display: none;
+  }
+  .strip b {
+    margin-right: 3px;
+  }
+  .dashboard a,
+  .dashboard summary {
+    font-size: 13px;
+  }
+  .session .foot a,
+  .session summary {
+    font-size: 12px;
+  }
+  .row > span,
+  .foot span,
+  .totals dt,
+  .metrics button,
+  .sport,
+  .note,
+  .logTitle span {
+    font-size: 12px;
+  }
+  .totals dd {
+    font-size: clamp(18px, 5.4vw, 25px);
+  }
+  .sport {
+    gap: 6px;
+  }
+  .sport b {
+    min-width: 56px;
+  }
+  .metrics {
+    gap: 4px;
+  }
+  .log {
+    font-size: 12px;
+  }
+  .log th,
+  .log td {
+    padding: 8px 3px;
+  }
+  .log small {
+    font-size: 11px;
+  }
+  .log thead th {
+    font-size: 9px;
+    letter-spacing: 0.2px;
+  }
+  .log tbody th {
+    width: auto;
+  }
+  .logTitle {
+    margin: 20px 0 8px;
+  }
+}

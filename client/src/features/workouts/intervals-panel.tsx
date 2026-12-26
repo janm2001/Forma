@@ -1,14 +1,7 @@
+import { errors } from "@/shared/sync";
 import type { IntervalsSnapshot } from "@forma/contracts";
 import { formatPace } from "./format";
 import styles from "./workouts.module.css";
-
-export const errors = {
-  missing: "Add INTERVALS_API_KEY to api/.env and restart Forma.",
-  rejected: "Access denied. Check your Intervals.icu key and permissions.",
-  limited: "Intervals.icu rate limit reached. Try again later.",
-  unavailable: "Couldn’t read Intervals.icu. Check your connection and retry.",
-  offline: "Can’t reach the local API. Restart Forma and retry.",
-};
 
 type Connected = Extract<IntervalsSnapshot, { status: "connected" }>;
 
@@ -49,10 +42,10 @@ export function IntervalsPanel({
         </button>
       </div>
       <div role="status">
-        {pending ? (
+        {pending && !result ? (
           <p>Checking running settings, calendar and Garmin connection…</p>
         ) : !result ? (
-          <p>Refresh to check your running paces, today’s workouts and Garmin sync settings.</p>
+          <p>Waiting for running paces, today’s workouts and Garmin sync settings.</p>
         ) : result.status !== "connected" ? (
           <p>{errors[result.status]}</p>
         ) : (

@@ -3,6 +3,7 @@ import { z } from "zod";
 export const calendarEventSchema = z.object({
   id: z.int().positive(),
   uid: z.string().nullish(),
+  external_id: z.string().nullish(),
   category: z.literal("WORKOUT"),
   start_date_local: z.iso.datetime({ local: true }).or(z.iso.date()),
   name: z.string().nullish(),
@@ -15,6 +16,11 @@ export type CalendarEvent = z.infer<typeof calendarEventSchema>;
 
 export function todayInZagreb() {
   return new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Zagreb" }).format(new Date());
+}
+
+// Intervals.icu can assign its own UID. Older Forma events only carried a UID.
+export function identifiesRun(event: CalendarEvent, uid: string) {
+  return (event.external_id || event.uid) === uid;
 }
 
 export function sameWorkout(event: CalendarEvent, description: string) {

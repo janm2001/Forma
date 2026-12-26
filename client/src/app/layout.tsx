@@ -1,3 +1,4 @@
+import { SyncProvider } from "@/shared/sync";
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import "./colors.css";
@@ -15,7 +16,9 @@ export default async function Layout({ children }: { children: React.ReactNode }
     <html lang="en" data-mode={mode}>
       <body>
         <Navigation initialMode={mode} />
-        <main>{children}</main>
+        <SyncProvider>
+          <main>{children}</main>
+        </SyncProvider>
       </body>
     </html>
   );

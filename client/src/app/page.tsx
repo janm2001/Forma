@@ -1,8 +1,18 @@
-import { PageHeading } from "./page-heading";
+import { Overview } from "@/features/overview/overview";
 import { pages } from "./pages";
 
 export const metadata = { title: `${pages.overview.title} · Forma` };
 
-export default function OverviewPage() {
-  return <PageHeading page={pages.overview} />;
+export default async function OverviewPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ activities?: string | string[]; sport?: string | string[] }>;
+}) {
+  const { activities, sport } = await searchParams;
+  return (
+    <Overview
+      period={activities === "month" || activities === "week" ? activities : undefined}
+      sport={typeof sport === "string" ? sport : undefined}
+    />
+  );
 }

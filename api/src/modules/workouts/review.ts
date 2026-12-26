@@ -13,11 +13,11 @@ import {
   Injectable,
   ServiceUnavailableException,
 } from "@nestjs/common";
-import { garminError, sameWorkout, todayInZagreb } from "../intervals/calendar";
+import { garminError, identifiesRun, sameWorkout, todayInZagreb } from "../intervals/calendar";
 import { IntervalsService } from "../intervals/intervals.service";
 import { fingerprint, planDelivery } from "./delivery-plan";
 import { preview } from "./preview";
-import { savedRuns, SessionStore, staleSession } from "./session-store";
+import { savedRun, SessionStore, staleSession } from "./session-store";
 
 @Injectable()
 export class WorkoutReview {
@@ -29,11 +29,40 @@ export class WorkoutReview {
   ) {}
 
   async today(): Promise<IntervalsSnapshot> {
-    const read = await this.intervals.readToday(false);
+    const read = await this.intervals.readToday("display");
     if (read.status !== "connected") return read;
-    const { snapshot, accountId } = read.value;
+    const { snapshot, accountId, events } = read.value;
     const rows = await this.store.list(accountId, snapshot.localDate).catch(() => null);
-    return rows ? { ...snapshot, sessions: savedRuns(rows) } : snapshot;
+    if (!rows) return snapshot;
+    const runs = rows.map((row) => {
+      const session = savedRun(row);
+      return { session, delivery: row.delivery, parsed: preview(session.workout) };
+    });
+    const workouts =
+      snapshot.workouts?.map((planned) => {
+        const event = events?.find((e) => e.id === planned.id);
+        if (!event) return planned;
+        const owned = runs.find(
+          ({ delivery }) =>
+            identifiesRun(event, delivery.uid) && delivery.remoteEventId === event.id,
+        );
+        const matching = runs.find(
+          ({ parsed }) => parsed.intervalsText && sameWorkout(event, parsed.intervalsText),
+        );
+        const steps = matching?.parsed.definition.steps;
+        return {
+          ...planned,
+          sessionId: owned?.session.id,
+          identifierMismatch:
+            !!matching &&
+            (!identifiesRun(event, matching.delivery.uid) ||
+              (matching.delivery.remoteEventId !== null &&
+                matching.delivery.remoteEventId !== event.id)),
+          steps,
+          description: steps ? undefined : planned.description,
+        };
+      }) ?? null;
+    return { ...snapshot, sessions: runs.map((run) => run.session), workouts };
   }
 
   async check(input: ReviewRequest): Promise<ReviewResult> {
@@ -58,7 +87,7 @@ export class WorkoutReview {
         message: "Resolve all workout steps and review again.",
       });
     }
-    const read = await this.intervals.readToday(true);
+    const read = await this.intervals.readToday("review");
     const result: ReviewResult = {
       account: read.status === "connected" ? read.value.snapshot : read,
       calendar: "unavailable",
@@ -102,6 +131,7 @@ export class WorkoutReview {
           accountId,
           input.localDate,
           input.session,
+          input.name,
           workout.rawText,
           workout.definition,
           plan.action,
@@ -109,7 +139,7 @@ export class WorkoutReview {
           plan.session?.revision,
           plan.session?.delivery.lastAttemptAt,
           events
-            .map((e) => [e.id, e.uid, e.type, e.description])
+            .map((e) => [e.id, e.uid, e.external_id, e.type, e.name, e.description])
             .sort((a, b) => Number(a[0]) - Number(b[0])),
         ]),
       )
@@ -144,7 +174,8 @@ export class WorkoutReview {
     if (plan.action !== "reconcile") {
       const response = await this.intervals.postRun({
         uid: claim.uid,
-        eventId: claim.remoteEventId,
+        name: input.name,
+        eventId: plan.remote?.id ?? claim.remoteEventId,
         localDate: input.localDate,
         description: input.intervalsText,
       });
@@ -167,8 +198,9 @@ export class WorkoutReview {
     }
     if (
       !event ||
-      event.uid !== claim.uid ||
-      (claim.remoteEventId !== null && event.id !== claim.remoteEventId) ||
+      !identifiesRun(event, claim.uid) ||
+      event.name !== input.name ||
+      (plan.remote && event.id !== plan.remote.id) ||
       event.start_date_local.slice(0, 10) !== input.localDate ||
       !sameWorkout(event, input.intervalsText)
     ) {

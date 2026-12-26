@@ -10,24 +10,7 @@ import {
   type ReviewResult,
   reviewRequestSchema,
   reviewResultSchema,
-  type IntervalsSnapshot,
-  intervalsSnapshotSchema,
 } from "@forma/contracts";
-
-export async function refreshIntervals(): Promise<IntervalsSnapshot | { status: "offline" }> {
-  try {
-    const result = await fetch("http://127.0.0.1:3001/api/workouts/today", {
-      method: "POST",
-      headers: { "X-Forma-Action": "refresh" },
-      cache: "no-store",
-      signal: AbortSignal.timeout(22000),
-    });
-    if (result.ok) return intervalsSnapshotSchema.parse(await result.json());
-  } catch {
-    // Don't expose the provider response or local network details.
-  }
-  return { status: "offline" };
-}
 
 export async function checkCalendar(input: ReviewRequest): Promise<ReviewResult | null> {
   const request = reviewRequestSchema.safeParse(input);

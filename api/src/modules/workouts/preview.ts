@@ -1,3 +1,4 @@
+import { suggestName } from "./naming";
 import { intervalsText } from "./intervals-text";
 import type {
   Duration,
@@ -84,17 +85,20 @@ function parseStep(
     recoverAfterLast: false,
   };
   if (!rest) return group;
+  const on = /^on(?:\s*\/\s*|\s+)/i.exec(rest);
+  if (on) rest = rest.slice(on[0].length);
   const recovery =
-    /^(?:['‘’@]\s*)?(\d+(?:\.\d+)?)\s*(min|km|m|s)\s*(jog|recovery|r)(\s+after\s+(?:the\s+)?last)?$/i.exec(
+    /^(?:['‘’@]\s*)?(\d+(?:\.\d+)?)\s*(min|km|m|s)\s*(jog|recovery|r|off)(\s+after\s+(?:the\s+)?last)?$/i.exec(
       rest,
     );
-  if (!recovery?.[1] || !recovery[3]) return { unknownAt: text.length - rest.length };
+  if (!recovery?.[1] || !recovery[3] || !!on !== /^off$/i.test(recovery[3]))
+    return { unknownAt: text.length - rest.length };
   const gap = duration(recovery[1], recovery[2]);
   if (!gap || (count === 1 && !recovery[4])) return null;
   group.recovery = {
     role: "recovery",
     duration: gap,
-    kind: /^j/i.test(recovery[3]) ? "jog" : "recovery",
+    kind: on ? "off" : /^j/i.test(recovery[3]) ? "jog" : "recovery",
   };
   group.recoverAfterLast = !!recovery[4];
   return group;
@@ -162,6 +166,7 @@ export function preview(request: PreviewRequest): WorkoutPreview {
     warnings.push({ code: "empty", position: 0, message: "Enter a workout to preview the steps." });
   return {
     rawText,
+    suggestedName: suggestName(steps),
     intervalsText: warnings.length ? null : intervalsText(steps),
     definition: { version: 1, steps },
     totals: sum(steps),

@@ -8,10 +8,10 @@ import type {
   Target,
   WorkoutPreview,
 } from "@forma/contracts";
-import { useTransition, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { formatPace, readPace, targetLabel } from "./format";
 import { Steps, Summary, WorkoutChart } from "./workout-preview";
-import { refreshIntervals } from "./refresh";
+import { useSync } from "@/shared/sync";
 import { WorkoutReview } from "./workout-review";
 import { IntervalsPanel } from "./intervals-panel";
 import styles from "./workouts.module.css";
@@ -21,6 +21,7 @@ const examples = [
   "10x1km @3:20/km 60s jog",
   "8x3min @threshold 1min recovery",
   "4x2km @10k pace 3min jog",
+  "10x2min on 1min off",
   "45min easy",
 ] as const;
 
@@ -94,39 +95,58 @@ function PaceField({
   );
 }
 
-export function WorkoutEditor() {
-  const [rawText, setRawText] = useState<string>(examples[0]);
+export function WorkoutEditor({ sessionId }: { sessionId?: string }) {
+  const { today } = useSync();
+  // Only initialize from the requested saved session once. Refetches must never reset edits.
+  const [initial, setInitial] = useState<SavedRun>();
+  useEffect(() => {
+    if (sessionId && !initial)
+      setInitial(today.data?.sessions?.find((run) => run.id === sessionId));
+  }, [today.data, initial, sessionId]);
+  if (sessionId && !initial)
+    return (
+      <p>
+        {today.error?.message ??
+          (today.isPending || today.data?.sessions?.some((run) => run.id === sessionId)
+            ? "Loading workout…"
+            : "This session is unavailable for today.")}
+      </p>
+    );
+  return <Editor initial={initial} />;
+}
+
+function savedPaces(run: SavedRun) {
+  return Object.fromEntries(
+    Object.entries(run.workout.pacesSPerKm ?? {}).map(([key, value]) => [key, formatPace(value)]),
+  );
+}
+function Editor({ initial }: { initial?: SavedRun }) {
+  const [rawText, setRawText] = useState<string>(initial?.workout.rawText ?? examples[0]);
+  const [customName, setCustomName] = useState<string | undefined>(initial?.name);
   const [fixedDrafts, setFixedDrafts] = useState<Record<string, string>>({});
   function setText(text: string) {
     setRawText(text);
     setFixedDrafts({});
   }
-  const [session, setSession] = useState<SessionRef>();
-  const [paces, setPaces] = useState<Partial<Record<PaceKey, string>>>({});
-  const [date, setDate] = useState("");
+  const [session, setSession] = useState<SessionRef | undefined>(
+    initial && { id: initial.id, revision: initial.revision },
+  );
+  const [paces, setPaces] = useState<Partial<Record<PaceKey, string>>>(
+    initial ? savedPaces(initial) : {},
+  );
+  const { date, today: profile, refresh } = useSync();
+  const snapshot = profile.data;
+  const refreshing = profile.isFetching;
+  const result = snapshot ?? (profile.error ? { status: profile.error.status } : null);
   const today =
     date &&
     new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: "UTC" }).format(
       new Date(date),
     );
-  const [result, setResult] = useState<Awaited<ReturnType<typeof refreshIntervals>> | null>(null);
-  const [refreshing, startTransition] = useTransition();
-  const snapshot = result?.status === "connected" ? result : undefined;
-  const refresh = () =>
-    startTransition(async () => {
-      const next = await refreshIntervals().catch(() => ({ status: "offline" as const }));
-      setResult(next);
-    });
   function loadRun(run: SavedRun) {
     setText(run.workout.rawText);
-    setPaces(
-      Object.fromEntries(
-        Object.entries(run.workout.pacesSPerKm ?? {}).map(([key, value]) => [
-          key,
-          formatPace(value),
-        ]),
-      ),
-    );
+    setCustomName(run.name);
+    setPaces(savedPaces(run));
     setSession({ id: run.id, revision: run.revision });
     document.getElementById("workout")?.focus();
   }
@@ -135,13 +155,6 @@ export function WorkoutEditor() {
     threshold:
       paces.threshold ?? (snapshot?.thresholdSPerKm ? formatPace(snapshot.thresholdSPerKm) : ""),
   };
-  useEffect(() => {
-    const update = () =>
-      setDate(new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Zagreb" }).format(new Date()));
-    update();
-    const timer = setInterval(update, 30000);
-    return () => clearInterval(timer);
-  }, []);
   const pacesSPerKm = Object.fromEntries(
     Object.entries(settings).map(([key, value]) => [key, readPace(value)]),
   );
@@ -160,7 +173,8 @@ export function WorkoutEditor() {
   }
   const issues = data?.warnings.filter((w) => w.code !== "missingPace");
   const invalidFixed = Object.values(fixedDrafts).some((value) => !readPace(value));
-  const ready = !refreshing && data?.intervalsText && !pending && !invalidFixed;
+  const name = customName ?? data?.suggestedName ?? "";
+  const ready = name.trim() && data?.intervalsText && !pending && !invalidFixed;
   function editFixed(t: Target, value: string) {
     // All offsets belong to the same preview. Apply replacements right to left so
     // changing the width of one pace never shifts another target under the cursor.
@@ -183,9 +197,7 @@ export function WorkoutEditor() {
   return (
     <section className={styles.editor} aria-label="Create workout">
       <div className={styles.row}>
-        <h2>
-          <label htmlFor="workout">{session ? "Edit workout" : "Create workout"}</label>
-        </h2>
+        <h2>{session ? "Edit workout" : "Create workout"}</h2>
         <span className={styles.date}>Today, {today}</span>
       </div>
       {session && (
@@ -195,6 +207,8 @@ export function WorkoutEditor() {
             type="button"
             onClick={() => {
               setSession(undefined);
+              setPaces({});
+              setCustomName(undefined);
               setText("");
             }}
           >
@@ -202,6 +216,29 @@ export function WorkoutEditor() {
           </button>
         </div>
       )}
+      <div className={styles.row}>
+        <label htmlFor="name">Workout name</label>
+        <button
+          type="button"
+          disabled={customName === undefined}
+          onClick={() => setCustomName(undefined)}
+        >
+          ↻ Use suggestion
+        </button>
+      </div>
+      <input
+        id="name"
+        className={styles.name}
+        value={name}
+        required
+        maxLength={120}
+        aria-invalid={customName !== undefined && !name.trim()}
+        onChange={(event) => setCustomName(event.target.value)}
+      />
+      {customName !== undefined && !name.trim() && (
+        <p className={styles.notice}>Enter a workout name to review.</p>
+      )}
+      <label htmlFor="workout">Workout instructions</label>
       <div className={styles.entry}>
         <textarea
           id="workout"
@@ -241,7 +278,7 @@ export function WorkoutEditor() {
         <>
           <div className={styles.grid} aria-busy={pending}>
             <div>
-              <h3>Workout preview</h3>
+              <h3>{name.trim() || "Workout preview"}</h3>
               <Steps steps={steps} />
             </div>
             <div>
@@ -304,13 +341,14 @@ export function WorkoutEditor() {
                         : "Recovery between reps only.")}
             </p>
             <WorkoutReview
+              name={name.trim()}
               data={data}
               date={date}
               today={today}
               session={session}
               onPosted={(receipt) => {
                 setSession(receipt.session);
-                refresh();
+                void refresh();
               }}
               ready={!!ready}
               workout={workout}
@@ -328,7 +366,8 @@ export function WorkoutEditor() {
             {snapshot.sessions.map((run) => (
               <div key={run.id} className={styles.row}>
                 <div>
-                  <strong>{run.workout.rawText}</strong>
+                  <strong>{run.name}</strong>
+                  <p>{run.workout.rawText}</p>
                   <p>
                     Revision {run.revision} ·{" "}
                     {run.state === "POSTED"
