@@ -5,15 +5,8 @@ import type {
   Library,
   LibraryRange,
 } from "@forma/contracts";
-import {
-  ConflictException,
-  HttpException,
-  Inject,
-  Injectable,
-  NotFoundException,
-} from "@nestjs/common";
+import { ConflictException, Inject, Injectable, NotFoundException } from "@nestjs/common";
 import { Database } from "../database/database";
-import { storageFailure } from "../database/failure";
 import { todayInZagreb } from "../intervals/calendar";
 import { offset } from "../intervals/overview";
 import { include, segments, summarize, variations } from "./summary";
@@ -28,16 +21,8 @@ const stale = () =>
 export class ActivitiesService {
   constructor(@Inject(Database) private readonly database: Database) {}
 
-  private async run<T>(work: (db: NonNullable<Database["client"]>) => Promise<T>) {
-    try {
-      if (!this.database.client) throw storageFailure();
-      return await work(this.database.client);
-    } catch (error) {
-      throw error instanceof HttpException ? error : storageFailure(error);
-    }
-  }
   private find(id: string) {
-    return this.run(async (db) => {
+    return this.database.run(async (db) => {
       const row = await db.importedActivity.findUnique({ where: { id }, include });
       if (!row)
         throw new NotFoundException({
@@ -49,7 +34,7 @@ export class ActivitiesService {
   }
 
   library(range: LibraryRange): Promise<Library> {
-    return this.run(async (db) => {
+    return this.database.run(async (db) => {
       const end = todayInZagreb();
       const recent = offset(end, -89);
       const [rows, account] = await Promise.all([
@@ -78,7 +63,7 @@ export class ActivitiesService {
 
   async save(id: string, { revision, notes, ...edit }: ActivityEdit): Promise<ActivityDetail> {
     await this.find(id);
-    const claimed = await this.run((db) =>
+    const claimed = await this.database.run((db) =>
       db.importedActivity.updateMany({
         where: { id, revision },
         data: { ...edit, notes: notes || null, revision: { increment: 1 } },
@@ -89,7 +74,7 @@ export class ActivitiesService {
   }
 
   async setIntent({ intent, activities }: IntentRequest) {
-    await this.run((db) =>
+    await this.database.run((db) =>
       db.$transaction(async (tx) => {
         for (const { id, revision } of activities) {
           const claimed = await tx.importedActivity.updateMany({

@@ -14,6 +14,7 @@ export const connectionSchema = z.object({
 export type Health = z.infer<typeof healthSchema>;
 export type Connection = z.infer<typeof connectionSchema>;
 export * from "./activities";
+export * from "./principles";
 export * from "./workouts";
 export * from "./overview";
 

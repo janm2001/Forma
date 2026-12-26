@@ -51,3 +51,68 @@
   height: 100%;
   max-width: 100%;
 }
+/* The design kit header: a small label, two colors and a full-height illustration. */
+.labelled {
+  min-height: 183px;
+  padding: 0;
+}
+.labelled h1 {
+  margin: 11px 0 0;
+  font-size: clamp(54px, 5.7vw, 82px);
+}
+.label {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  font:
+    13px / 1.45 "SFMono-Regular",
+    monospace;
+  text-transform: uppercase;
+  letter-spacing: 1.35px;
+}
+.label::before {
+  content: "";
+  width: 24px;
+  height: 2px;
+  background: var(--plot);
+}
+.labelled .art {
+  align-self: stretch;
+  width: 37%;
+  height: 183px;
+}
+.labelled .art::before {
+  inset: 0 36%;
+}
+.labelled .art svg {
+  /* Match the viewBox so the neighbouring drawings stay hidden. */
+  aspect-ratio: 756 / 387;
+  width: auto;
+  max-width: 100%;
+  height: 100%;
+}
+@media (max-width: 960px) {
+  .labelled,
+  .labelled .art {
+    height: 111px;
+    min-height: 0;
+  }
+  .labelled h1 {
+    margin-top: 8px;
+    font-size: clamp(29px, 7.6vw, 40px);
+  }
+  .labelled h1 span {
+    display: block;
+  }
+  .labelled .art {
+    width: 47%;
+  }
+  .label {
+    gap: 7px;
+    font-size: 10px;
+    letter-spacing: 1.05px;
+  }
+  .label::before {
+    width: 13px;
+  }
+}
