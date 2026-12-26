@@ -1,4 +1,4 @@
-import type { Connection } from "@forma/contracts";
+import type { Connection, IntervalsSnapshot } from "@forma/contracts";
 import {
   Controller,
   Inject,
@@ -21,5 +21,13 @@ export class IntervalsController {
     // Prevent ordinary cross-site form posts from triggering provider requests.
     if (action !== "check") throw new ForbiddenException();
     return this.intervals.check();
+  }
+
+  @Post("refresh")
+  @HttpCode(200)
+  @Header("Cache-Control", "no-store")
+  refresh(@Headers("x-forma-action") action: string | undefined): Promise<IntervalsSnapshot> {
+    if (action !== "refresh") throw new ForbiddenException();
+    return this.intervals.refresh();
   }
 }

@@ -10,3 +10,4 @@ dist/
 *.dump
 .DS_Store
 next-env.d.ts
+api/src/generated/prisma/
