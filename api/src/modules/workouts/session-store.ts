@@ -7,7 +7,7 @@ import {
 } from "@forma/contracts";
 import { ConflictException, Inject, Injectable, ServiceUnavailableException } from "@nestjs/common";
 import type { DeliveryState, Prisma } from "../../generated/prisma/client";
-import { Database } from "./database";
+import { Database } from "../database/database";
 
 const include = { deliveries: { where: { provider: "intervals" } } } as const;
 type Row = Prisma.PlannedSessionGetPayload<{ include: typeof include }>;

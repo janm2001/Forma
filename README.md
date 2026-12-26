@@ -23,7 +23,7 @@ The server keeps the key in `api/.env`. TanStack Query keeps data in memory acro
 
 ## Preview a workout
 
-Open [Workouts](http://127.0.0.1:3000/workouts). Pick an example or type steps separated by commas or new lines. The suggested name follows the main set until you type a custom name. **Use suggestion** restores automatic naming. Review requires a non-empty name. Unsaved edits survive background sync and reset on reload. No database or Intervals.icu key is needed.
+Open [Create workout](http://127.0.0.1:3000/workouts?view=create), or type into **Quick entry** at the top of Workouts. Pick an example or type steps separated by commas or new lines. The suggested name follows the main set until you type a custom name. **Use suggestion** restores automatic naming. Review requires a non-empty name. Unsaved edits survive background sync and reset on reload. No database or Intervals.icu key is needed.
 
 | Example | What to check |
 | --- | --- |
@@ -50,6 +50,17 @@ Use `@half marathon`, `@marathon` or a running zone such as `@Z2` in a repeat gr
 
 Expand **Intervals.icu steps**, then select **Copy workout** and **Open calendar**. Check any existing runs before adding a Run for today in Intervals.icu. Paste the copied steps into the description and check the structured preview. Saving may trigger Garmin synchronization. Return to Forma and choose **Check again** to look for matching text and reported Garmin upload errors. A match confirms a calendar entry only. Check Garmin Connect and the watch separately.
 
+## Workout library
+
+Set `GARMIN_API_KEY` in `api/.env` to your [Garmin Connect Personal API](https://developer.garmin.com/gc-developer-program/personal/personal-faq/) key, run `npm run migrate -w api`, and restart Forma. **Connections** checks access. **Import runs** in [Workouts](http://127.0.0.1:3000/workouts) reads the last 90 days in Europe/Zagreb. Forma never writes to Garmin.
+
+- Repeat imports skip complete runs and retry runs that only have a summary. Your edits are kept. Older runs stay stored when the 90-day window moves on.
+- The watch file supplies laps, the prescribed reps and your RPE. It does not say whether reps were meant as threshold or race pace. **Needs review** asks for that once per variation.
+- Reviewed workouts are grouped by effort and rep length. The number of reps and the recovery do not matter. A distance counts as time at 3:20/km: 45 s, 1 min and 400 m go together, then 3 min with 1 km, 5 to 8 min with 2 km, and 10 min with 3 km. Anything longer is its own group. 30 s reps stay apart from 1 min. Workouts that need review are listed one by one.
+- Strides after an easy run, warm-up, recovery and cool-down come from the laps. Only the main set counts toward pace and heart rate. A session with fewer completed reps than the watch prescribed counts as partial. A rep counts as completed from 95% of its length.
+- A session with reps opens with a pace graph. Each bar is a lap: width is time and height is average pace. Reps are red, the warm-up and cool-down are gray, recoveries are light gray, and the dashed line is the average rep pace. Hover, tap or use the arrow keys to read each bar. The full list of reps expands below it.
+- Open a session to edit its name, effort, surface, RPE and notes. These changes stay in Forma. The Personal API is read-only, so nothing is sent to Garmin Connect.
+
 ## How it works
 
 | Location                        | Responsibility                                                                   |
@@ -57,10 +68,13 @@ Expand **Intervals.icu steps**, then select **Copy workout** and **Open calendar
 | client                          | Next.js App Router, CSS Modules, local Forma art and fonts, light and dark modes |
 | client/src/features/connections | Local health and shared sync status.    |
 | client/src/features/workouts    | Editor, suggested names, preview chart, pace inputs and review                   |
+| client/src/features/library | Workout library, session history charts and run editor |
 | client/src/features/overview | Today, activity summaries and interactive Recharts graphs |
 | client/src/shared/sync.tsx | App-wide query cache, refresh and Zagreb date change |
 | api/src/modules/intervals | Provider access, multisport aggregation and wellness history |
 | api/src/modules/workouts        | Deterministic parsing, pace resolution, totals and Intervals.icu text          |
+| api/src/modules/garmin | Read-only Garmin access, FIT decoding and import |
+| api/src/modules/activities | Imported runs, rep interpretation, variations and edits |
 | api                             | NestJS on loopback port 3001. Only this process reads the personal key.          |
 | packages/contracts              | Shared Zod response schemas and inferred TypeScript types                        |
 | compose.yaml                    | Optional local PostgreSQL 17 service                                             |
@@ -96,7 +110,12 @@ If the API is offline, check whether another process is using port 3001. If Inte
 - `GET /api/intervals/overview` and `GET /api/intervals/fitness` require `X-Forma-Action: refresh`. Both read from Intervals.icu without storing activities or wellness records locally.
 - `POST /api/workouts/send` requires `X-Forma-Action: send`, the reviewed input, a server-issued review token and explicit approval. Changes to the account, selected session, calendar or prescription invalidate approval. Restarting the API requires a new review.
 
+- `POST /api/garmin/check` and `POST /api/garmin/import` require `X-Forma-Action` set to `check` or `import`. Both only read from Garmin.
+- `GET /api/activities?range=recent|all` and `GET /api/activities/:id` require the refresh header. `PUT /api/activities/:id` and `POST /api/activities/intent` require `edit` and the current revision.
+
 ### Persistence and rollback
+
+The Garmin migration only adds tables. Dropping them loses your notes and other edits. The runs themselves can be imported again while they are within 90 days.
 
 The migration adds Athlete, PlannedSession and WorkoutDelivery. The API snapshots each prescription, retains prior revisions, and claims attempts in a short transaction. Requests to Intervals.icu run outside transactions. Creation supplies the stable Forma identifier as both `uid` and `external_id` with `upsertOnUid=true`. Updates require a matching external identifier (UID for legacy records) and remote event ID. A conflicting identifier blocks automatic reconciliation. The name lives in the prescription JSON and participates in the approval and revision checks. The calendar date uses Europe/Zagreb. An identical translated prescription on the same day is treated as a duplicate.
 
