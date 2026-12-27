@@ -17,7 +17,7 @@ export const phases = phaseSchema.options;
 export type Counted = Exclude<Presence, null>;
 // Any pace will do to check that a line can be read.
 const samplePaces: Paces = {
-  current: { "1500m": 180, "3k": 190, "5k": 200, "10k": 210, half: 220 },
+  current: { "800m": 168, "1500m": 180, "3k": 190, "5k": 200, "10k": 210, half: 220 },
   goal: 210,
 };
 

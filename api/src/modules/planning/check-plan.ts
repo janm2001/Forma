@@ -1,16 +1,28 @@
-import type {
-  Phase,
-  PlanCheck,
-  PlanSettings,
-  Principle,
-  PrincipleSource,
-  Training,
+import {
+  type PaceRace,
+  type Phase,
+  type PlanCheck,
+  type PlannedRace,
+  type PlanSettings,
+  type Principle,
+  type PrincipleSource,
+  paceRaceSchema,
+  type Training,
 } from "@forma/contracts";
 import type { Ruled } from "./decisions";
-import { easyPace } from "./paces";
+import { easyPace, paceNames } from "./paces";
+import { programs, type Side } from "./progressions";
 import { type Counted, phaseNames, phases, samePresence } from "./rules";
 import { beforeBlock, counts, easyDaysAfter } from "./schedule";
-import { beforeRace, daysBetween, layWeeks, monday, planContext, type StoredDay } from "./weeks";
+import {
+  afterRace,
+  beforeRace,
+  daysBetween,
+  layWeeks,
+  monday,
+  planContext,
+  type StoredDay,
+} from "./weeks";
 
 const names: Record<Training, string> = {
   threshold: "threshold",
@@ -24,8 +36,16 @@ const names: Record<Training, string> = {
   strides: "strides",
 };
 
+const usesPace = ({ title, text }: StoredDay, races: PaceRace[]) =>
+  races.some(
+    (race) => new RegExp(`@\\s*${race}\\b`, "i").test(text) || title.includes(paceNames[race]),
+  );
+const shorterThan = (goal: PlannedRace) =>
+  paceRaceSchema.options.slice(0, paceRaceSchema.options.indexOf(goal));
+
 /** Reads the training from the day itself, so changed days count too. Past days have fixed paces. */
-export function trainingOf({ kind, title, text, distanceM }: StoredDay): Training[] {
+function trainingOf(day: StoredDay, goal: PlannedRace): Training[] {
+  const { kind, title, text, distanceM } = day;
   const found: Training[] = [];
   const hard = kind !== "easy" && kind !== "rest" && kind !== "race";
   // A long steady run at 85–90% does the same work as long threshold reps.
@@ -35,11 +55,25 @@ export function trainingOf({ kind, title, text, distanceM }: StoredDay): Trainin
   if (/6x100m/.test(text) || /stride/i.test(title)) found.push("strides");
   if (hard && (/@\s*(100%\s*)?goal/i.test(text) || /race pace/i.test(title)))
     found.push("racePace");
-  if (hard && /(@|at)\s*1(0[1-9]|[1-9]\d)\s*%/.test(`${title} ${text}`)) found.push("speed");
+  if (
+    hard &&
+    (/(@|at)\s*1(0[1-9]|[1-9]\d)\s*%/.test(`${title} ${text}`) || usesPace(day, shorterThan(goal)))
+  )
+    found.push("speed");
   if (kind === "steady" || (kind === "threshold" && distanceM >= 20000)) found.push("longFastRun");
   if (kind === "easy" && distanceM >= 16000) found.push("longRun");
   if (kind === "block") found.push("specialBlock");
   return found;
+}
+
+/** Whether a workout is slower or faster than race pace. Threshold alone is neither. */
+function isOnSide(day: StoredDay, side: Side, goal: PlannedRace) {
+  const training = trainingOf(day, goal);
+  if (side === "faster") return training.includes("speed") || training.includes("hills");
+  if (day.kind === "steady") return true;
+  if (day.kind !== "workout" || training.includes("threshold")) return false;
+  const longer = paceRaceSchema.options.slice(paceRaceSchema.options.indexOf(goal) + 1);
+  return /(@|at)\s*\d\d(\.\d+)?\s*%/.test(`${day.title} ${day.text}`) || usesPace(day, longer);
 }
 
 const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? "" : "s"}`;
@@ -77,7 +111,11 @@ export function checkPlan(
     const free = daysBetween(previous.localDate, next.localDate) - 1;
     const race = settings.races.find(({ localDate }) => localDate === next.localDate);
     const before = race ? beforeRace[race.priority] : next.kind === "block" ? beforeBlock : 0;
-    const after = easyDaysAfter(previous.kind, decide.recovery(previous.phase));
+    const recovery = decide.recovery(previous.phase);
+    const lastRace = settings.races.find(({ localDate }) => localDate === previous.localDate);
+    const after = lastRace
+      ? afterRace(lastRace, recovery, context)
+      : easyDaysAfter(previous, recovery);
     if (free >= Math.max(before, after)) continue;
     checks.push({
       localDate: next.localDate,
@@ -101,6 +139,7 @@ export function checkPlan(
       message: `${day.title} takes about ${Math.round(minutesOf(day))} minutes. The longest easy run is ${decide.easyRun(day.phase).value}. Add an evening run instead.`,
     });
 
+  const hasSides = programs[goal.race].supportive.flat().some(({ side }) => side);
   const wantedKm = new Map(layWeeks(context).map((week) => [week.startsOn, week.targetKm]));
   let highest = settings.currentWeekKm;
   for (const [start, week] of weeks) {
@@ -129,6 +168,15 @@ export function checkPlan(
           message: `This week has ${plural(inWeek.length, "hard day")}. The most is ${most}.`,
         });
     }
+    // A race or a special block takes the place of one side.
+    const isUsual = isFull(week) && !week.some(({ kind }) => kind === "race" || kind === "block");
+    if (hasSides && phase === "supportive" && isUsual)
+      for (const side of ["slower", "faster"] as const)
+        if (!week.some((day) => isOnSide(day, side, goal.race)))
+          checks.push({
+            localDate: firstOf(start),
+            message: `This week has no workout ${side} than race pace.`,
+          });
     if (km > settings.highestWeekKm * 1.05 && !week.some((day) => day.localDate === goal.localDate))
       checks.push({
         localDate: firstOf(start),
@@ -146,7 +194,7 @@ export function checkPlan(
   const lastWork = events.some((day) => {
     const left = toGoal(day);
     if (day.kind === "race") return left > 6 && left < 18;
-    return trainingOf(day).includes("racePace") && left >= 10 && left <= 14;
+    return trainingOf(day, goal.race).includes("racePace") && left >= 10 && left <= 14;
   });
   if (!lastWork)
     checks.push({ message: "There is no race pace workout 10–14 days before the race." });
@@ -242,7 +290,9 @@ export function checkPlan(
   }
 
   function presence(training: Training, value: Counted, phase: Phase, inPhase: StoredDay[]) {
-    const matches = inPhase.filter((day) => day.part === 1 && trainingOf(day).includes(training));
+    const matches = inPhase.filter(
+      (day) => day.part === 1 && trainingOf(day, goal.race).includes(training),
+    );
     const where = phaseNames[phase];
     if (value === 0)
       return matches[0]

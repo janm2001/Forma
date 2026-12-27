@@ -3,7 +3,14 @@ import { offset } from "../intervals/overview";
 import { distanceOf, readWorkout } from "./paces";
 import { resize, threshold, type Workout } from "./progressions";
 import { type Choices, choicesFor, type Fixed, schedule, type Week, type Wish } from "./schedule";
-import { beforeRace, daysBetween, type PlanContext, type PlanWeek, weekday } from "./weeks";
+import {
+  afterRace,
+  beforeRace,
+  daysBetween,
+  type PlanContext,
+  type PlanWeek,
+  weekday,
+} from "./weeks";
 
 /** The workouts of one week with the day each of them got. */
 export type PlacedWeek = { workout: Workout; day?: number }[];
@@ -26,13 +33,15 @@ const spareWorkout = ({ phase }: PlanWeek) => threshold(1000, phase === "specifi
 function toSchedule(week: PlanWeek, slots: Workout[], context: PlanContext): Week {
   const { settings, goal, decide, keptOn } = context;
   const { startsOn, races, phase, toRace } = week;
+  const recovery = decide.recovery(phase);
   const firstDay = Math.max(0, daysBetween(startsOn, settings.startsOn));
   const lastDay = Math.min(6, daysBetween(startsOn, goal.localDate));
   const toGoal = (day: number) => daysBetween(offset(startsOn, day), goal.localDate);
-  const fixed: Fixed[] = races.map(({ localDate, priority }) => ({
-    day: weekday(localDate),
+  const fixed: Fixed[] = races.map((race) => ({
+    day: weekday(race.localDate),
     kind: "race",
-    before: beforeRace[priority],
+    before: beforeRace[race.priority],
+    after: afterRace(race, recovery, context),
   }));
   for (let day = firstDay; day <= lastDay; day++) {
     const [kept] = keptOn(offset(startsOn, day));
@@ -45,13 +54,16 @@ function toSchedule(week: PlanWeek, slots: Workout[], context: PlanContext): Wee
     const tuneUpDay = Math.max(0, weekday(goal.localDate) - 5);
     return kind === "tuneUp" ? (day: number) => Math.abs(day - tuneUpDay) * 1.5 : undefined;
   };
+  const hasSides = slots.some(({ side }) => side);
   const wishes = slots.map((slot, i): Wish => {
     const { kind } = slot;
     return {
       kind,
       racePace: isRacePace(slot),
       // The first workout of the week matters a little more than another like it.
-      weight: isRacePace(slot) ? 80 : weights[kind] + (i ? 0 : 6),
+      weight: isRacePace(slot)
+        ? 80
+        : weights[kind] + (i ? 0 : 6) + (hasSides ? slots.length - i : 0),
       away: away(kind),
       allowed: (day) => {
         const left = toGoal(day);
@@ -79,7 +91,7 @@ function toSchedule(week: PlanWeek, slots: Workout[], context: PlanContext): Wee
     firstDay,
     fixed,
     wishes,
-    recovery: decide.recovery(phase),
+    recovery,
     // A few days at the start or the end can't hold a full week of training.
     least: open >= 5 ? least : Math.min(open >= 2 ? 1 : 0, least),
     // Close to the goal, a week with a race has one other workout.

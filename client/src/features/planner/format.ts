@@ -1,4 +1,12 @@
-import type { DayKind, Plan, PlanDay } from "@forma/contracts";
+import {
+  type DayKind,
+  lengthOf,
+  type PaceRace,
+  type Plan,
+  type PlanDay,
+  type RaceLength,
+  raceDistanceM,
+} from "@forma/contracts";
 
 const date = (options: Intl.DateTimeFormatOptions) => {
   const format = new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", ...options });
@@ -28,11 +36,11 @@ export const kindLabels = {
   rest: "Rest",
 } satisfies Partial<Record<DayKind, string>>;
 
-/** Splits a title such as “Hills 8×300 m” or “5×2 km race pace” into the reps and their effort. */
+/** Splits a title such as “Hills 8×300 m” or “5×1 km at 5K pace” into the reps and their effort. */
 export function headline({ kind, title }: Pick<PlanDay, "kind" | "title">) {
   if (kind === "block") return { main: "Special block", effort: title.split(", ")[1] ?? "" };
   const [, before, main, name, percent] =
-    /^(?:(Hills|Fartlek) )?(.+?)(?: (threshold|race pace)| at (\d+%.*))?$/.exec(title) ?? [];
+    /^(?:(Hills|Fartlek) )?(.+?)(?: (threshold(?: \+ .+)?|race pace)| at (.+))?$/.exec(title) ?? [];
   return { main: main ?? title, effort: before ?? name ?? percent ?? "" };
 }
 
@@ -84,9 +92,7 @@ export function calendarLabel(
   if (day.kind === "race") {
     const race = plan.settings.races.find(({ localDate }) => localDate === day.localDate);
     return {
-      main: { "1500m": "1500 m", "3k": "3K", "5k": "5K", "10k": "10K", half: "Half" }[
-        race?.race ?? "10k"
-      ],
+      main: race ? lengthText(lengthOf(race)) : "Race",
       effort: `${race?.priority ?? "A"} race`,
     };
   }
@@ -169,3 +175,65 @@ export function formatTime(seconds: number) {
   const minutes = Math.floor((seconds % 3600) / 60);
   return `${hours ? `${hours}:${pad(minutes)}` : minutes}:${pad(seconds % 60)}`;
 }
+
+export const paceLabels: Record<PaceRace, string> = {
+  "800m": "800 m",
+  "1500m": "1500 m",
+  "3k": "3K",
+  "5k": "5K",
+  "10k": "10K",
+  half: "Half marathon",
+};
+const mileM = 1609.344;
+const named: [number, string][] = [
+  [mileM, "Mile"],
+  [raceDistanceM.half, "Half"],
+  [42195, "Marathon"],
+];
+/** A race as runners write it, such as 800 m, 10K, 10 miles or 1 h. It can be typed back in. */
+export function lengthText(length: RaceLength): string {
+  if ("durationS" in length) {
+    const { durationS } = length;
+    if (durationS % 3600 === 0) return `${durationS / 3600} h`;
+    return durationS % 60 === 0 ? `${durationS / 60} min` : formatTime(durationS);
+  }
+  const { distanceM } = length;
+  const name = named.find(([metres]) => Math.abs(metres - distanceM) < 1)?.[1];
+  if (name) return name;
+  if (distanceM >= 3000 && distanceM % 100 === 0) return `${distanceM / 1000}K`;
+  const miles = distanceM / mileM;
+  if (miles > 1 && Math.abs(miles - Math.round(miles * 10) / 10) < 0.001)
+    return `${Math.round(miles * 10) / 10} miles`;
+  return `${distanceM} m`;
+}
+const units: [RegExp, (value: number) => RaceLength][] = [
+  [/^(m|met(er|re)s?)$/, (value) => ({ distanceM: value })],
+  [/^(k|km)$/, (value) => ({ distanceM: Math.round(value * 1000) })],
+  [/^(mi|miles?)$/, (value) => ({ distanceM: value * mileM })],
+  [/^(h|hrs?|hours?)$/, (value) => ({ durationS: Math.round(value * 3600) })],
+  [/^(min|mins|minutes?)$/, (value) => ({ durationS: Math.round(value * 60) })],
+];
+/** Reads 800, 400 m, 10 miles, half, 1 h or 1:00:00. A small number needs its unit. */
+export function readLength(text: string): RaceLength | undefined {
+  const clean = text.trim().toLowerCase().replace(",", ".");
+  if (/^mile$/.test(clean)) return { distanceM: mileM };
+  if (/^(half([ -]?marathon)?|hm)$/.test(clean)) return { distanceM: raceDistanceM.half };
+  if (/^marathon$/.test(clean)) return { distanceM: 42195 };
+  const time = /^\d+:\d\d:\d\d$/.test(clean) ? readTime(clean) : undefined;
+  if (time) return inRange({ durationS: time });
+  const [, amount, unit = ""] = /^(\d+(?:\.\d+)?)\s*([a-z]*)$/.exec(clean) ?? [];
+  const value = Number(amount);
+  if (!value) return undefined;
+  if (!unit) return value >= 100 ? inRange({ distanceM: value }) : undefined;
+  const length = units.find(([name]) => name.test(unit))?.[1](value);
+  return length && inRange(length);
+}
+/** The same limits as the API. */
+const inRange = (length: RaceLength) =>
+  "distanceM" in length
+    ? length.distanceM >= 60 && length.distanceM <= 200000
+      ? length
+      : undefined
+    : length.durationS >= 60 && length.durationS <= 86400
+      ? length
+      : undefined;

@@ -5,20 +5,55 @@ import { stepsSchema } from "./workouts";
 // There is no marathon planner yet.
 export const plannedRaceSchema = planRaceSchema.exclude(["marathon"]);
 export type PlannedRace = z.infer<typeof plannedRaceSchema>;
+/** Races whose pace a workout can use, from the shortest to the longest. */
+export const paceRaceSchema = z.enum(["800m", ...plannedRaceSchema.options]);
+export type PaceRace = z.infer<typeof paceRaceSchema>;
+export const raceDistanceM: Record<PaceRace, number> = {
+  "800m": 800,
+  "1500m": 1500,
+  "3k": 3000,
+  "5k": 5000,
+  "10k": 10000,
+  half: 21097.5,
+};
 export const prioritySchema = z.enum(["A", "B", "C"]);
 export type Priority = z.infer<typeof prioritySchema>;
 const timeS = z.int().min(180).max(14400);
-// Missing distances are calculated from the ones that are set.
+// Missing distances are calculated from the ones that are set. 800 m alone says too little.
 const timesSchema = z
-  .partialRecord(plannedRaceSchema, timeS)
-  .refine((times) => Object.values(times).some(Boolean), "Add at least one time you can run now.");
-export const plannedRaceEntrySchema = z.strictObject({
-  name: z.string().trim().min(1).max(60),
-  race: plannedRaceSchema,
-  localDate: z.iso.date(),
-  priority: prioritySchema,
-});
+  .partialRecord(paceRaceSchema, z.int().min(90).max(14400))
+  .refine(
+    (times) => plannedRaceSchema.options.some((race) => times[race]),
+    "Add at least one time you can run now, from 1500 m to the half marathon.",
+  );
+// Some races have a distance, others a time, such as a one hour race.
+const raceLengthSchema = z.union([
+  z.strictObject({ distanceM: z.number().min(60).max(200000) }),
+  z.strictObject({ durationS: z.int().min(60).max(86400) }),
+]);
+export type RaceLength = z.infer<typeof raceLengthSchema>;
+const entry = { name: z.string().trim().min(1).max(60), localDate: z.iso.date() };
+/** Older plans stored one of the planned races for B and C races too. */
+function withLength(value: unknown) {
+  if (typeof value !== "object" || value === null || !("race" in value)) return value;
+  const { race, ...rest } = value;
+  const known = plannedRaceSchema.safeParse(race);
+  if (!known.success || !("priority" in rest) || rest.priority === "A") return value;
+  return { ...rest, length: { distanceM: raceDistanceM[known.data] } };
+}
+// Only the A race needs workouts of its own. Every other race can have any length.
+const plannedRaceEntrySchema = z.preprocess(
+  withLength,
+  z.discriminatedUnion("priority", [
+    z.strictObject({ ...entry, race: plannedRaceSchema, priority: z.literal("A") }),
+    z.strictObject({ ...entry, length: raceLengthSchema, priority: z.enum(["B", "C"]) }),
+  ]),
+);
 export type PlannedRaceEntry = z.infer<typeof plannedRaceEntrySchema>;
+export type GoalRace = Extract<PlannedRaceEntry, { priority: "A" }>;
+export type OtherRace = Exclude<PlannedRaceEntry, GoalRace>;
+export const lengthOf = (entry: PlannedRaceEntry): RaceLength =>
+  entry.priority === "A" ? { distanceM: raceDistanceM[entry.race] } : entry.length;
 
 const weeklyKm = z.int().min(20).max(250);
 const days = (from: string, to: string) => (Date.parse(to) - Date.parse(from)) / 86400000;
@@ -99,7 +134,7 @@ export const planSchema = z.object({
   revision: z.int().positive(),
   settings: planSettingsSchema,
   // Seconds per kilometre that you can hold now, and in the A race.
-  pacesSPerKm: z.record(plannedRaceSchema, z.number()),
+  pacesSPerKm: z.record(paceRaceSchema, z.number()),
   goalPaceSPerKm: z.number(),
   days: z.array(planDaySchema),
   checks: z.array(planCheckSchema),

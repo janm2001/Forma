@@ -8,6 +8,8 @@ export interface Fixed {
   kind: DayKind;
   // Easy days needed before it.
   before: number;
+  // Easy days needed after it, when its kind doesn't decide that.
+  after?: number;
 }
 /** A workout that still needs a day. */
 export interface Wish {
@@ -59,9 +61,11 @@ export interface Choices {
 const isWorkout = (kind: DayKind) => kind !== "easy" && kind !== "rest" && kind !== "race";
 export const counts = (kind: DayKind) => isWorkout(kind) || kind === "race";
 
-/** Easy days a kind of day asks for afterwards. */
-export const easyDaysAfter = (kind: DayKind, recovery: Recovery) =>
-  kind in recovery ? recovery[kind as keyof Recovery] : 0;
+/** Easy days a day asks for afterwards. */
+export const easyDaysAfter = (
+  { kind, after }: { kind: DayKind; after?: number },
+  recovery: Recovery,
+) => after ?? (kind in recovery ? recovery[kind as keyof Recovery] : 0);
 export const beforeBlock = 2;
 
 /**
@@ -106,7 +110,7 @@ export function choicesFor(week: Week): Choices {
       const previous = placed[i - 1];
       const free = previous && next.day - previous.day - 1;
       if (previous && free !== undefined && (previous.wish ?? next.wish) !== undefined) {
-        if (free < Math.max(easyDaysAfter(previous.kind, recovery), next.before)) return;
+        if (free < Math.max(easyDaysAfter(previous, recovery), next.before)) return;
         cost += strain(previous, next, free, recovery);
       }
       const wish = next.wish === undefined ? undefined : wishes[next.wish];
@@ -179,7 +183,7 @@ export function schedule(weeks: Choices[], racePaceEveryDays: number) {
           last: last
             ? {
                 ago: 7 - last.day,
-                after: easyDaysAfter(last.kind, week.recovery),
+                after: easyDaysAfter(last, week.recovery),
                 kind: last.kind,
                 racePace: last.racePace,
                 isSet: last.wish === undefined,

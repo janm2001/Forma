@@ -131,7 +131,7 @@ The planner in `api/src/modules/planning` builds a complete dated plan from the 
 | File | Responsibility |
 | --- | --- |
 | `decisions.ts` | Answers from the principles that are on. The athlete's own approach decides, then Davis, Canova and Bakken. |
-| `paces.ts` | Percent of pace, controlled threshold and symbolic paces such as `@goal` or `@95% 10k` |
+| `paces.ts` | Percent of pace, controlled threshold, symbolic paces such as `@goal`, `@800m` or `@95% 10k`, and the pace for any race length |
 | `progressions.ts` | Workouts per race and phase, with their sources |
 | `weeks.ts` | Phases, weekly kilometres and the workouts each week should have |
 | `schedule.ts` | The best weekdays for them, different from the week before. It only considers layouts that respect recovery. |
@@ -151,6 +151,9 @@ The planner in `api/src/modules/planning` builds a complete dated plan from the 
 9. A draft never counts as the plan. Approval archives the previous one. Nothing is sent from the planner.
 10. Never spread easy kilometres evenly. The day after hard work stays short and the freshest days take the rest, as a double when one run would pass the longest easy run. Strides and hill sprints count within that run.
 11. An athlete's edit changes only that day. A change of reps or distance keeps the workout's name, reason and source.
+12. In the race supportive phase of 1500 m, 3K and 5K, every week trains both sides of race pace: one workout slower and one faster, next to threshold. Hills take turns with the fast reps. A race replaces the workout on its own side. Never let threshold push out the speed.
+13. Threshold plus, threshold reps followed by short fast reps, is a threshold day with the recovery of a hard workout.
+14. Only the A race comes from a list, because it needs its own workouts. B and C races can have any distance or time. A race up to 800 m needs the recovery of a hard workout.
 
 Plans have two models. `TrainingPlan` has a state (draft, approved or archived), a revision and the settings: races, goal time, times the athlete can run now and weekly kilometres. Older plans still hold workout days, which are ignored. `PlanDay` is one day, or one part of a special block or a day with an evening run. They replace the proposed TrainingBlock and Race for now. PlannedSession remains the record of what was sent.
 

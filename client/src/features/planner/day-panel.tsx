@@ -1,8 +1,7 @@
-import type { Plan, PlanDay } from "@forma/contracts";
+import { lengthOf, type Plan, type PlanDay } from "@forma/contracts";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { formatPace, Steps, WorkoutChart } from "@/features/workouts";
-import { raceLabels } from "@/features/principles";
 import { editDay } from "./actions";
 import { EditForm, SwapForm } from "./day-forms";
 import {
@@ -11,6 +10,7 @@ import {
   dayTitle,
   formatTime,
   headline,
+  lengthText,
   openInWorkouts,
   stepsOf,
   type Unit,
@@ -25,7 +25,7 @@ function RaceDay({ plan, day }: { plan: Plan; day: PlanDay }) {
   if (!race) return null;
   return (
     <p>
-      {raceLabels[race.race]} · {race.priority} race
+      {lengthText(lengthOf(race))} · {race.priority} race
       {race.priority === "A" &&
         ` · Goal ${formatTime(plan.settings.goalTimeS)}, ${formatPace(Math.round(plan.goalPaceSPerKm))}/km`}
     </p>

@@ -1,23 +1,49 @@
 import {
+  type GoalRace,
+  type OtherRace,
   type PlannedRace,
-  type PlannedRaceEntry,
   type Plans,
   plannedRaceSchema,
 } from "@forma/contracts";
-import { useRef, useState } from "react";
+import { type ReactNode, useRef, useState } from "react";
 import { raceLabels } from "@/features/principles";
 import { confirmLeave, useUnsavedWarning } from "@/shared/unsaved";
 import { buildDraft } from "./actions";
-import { addDays, formatTime, readTime, weekday } from "./format";
+import { addDays, formatTime, lengthText, readLength, readTime, weekday } from "./format";
 import styles from "./planner.module.css";
 import { usePlanChange } from "./queries";
 import { readTimes, TimeField, TimesFields, timeTexts } from "./times-fields";
 
-type Race = PlannedRaceEntry & { id: number };
+/** A B or C race while it is typed. The length can be anything, such as 800 m or 1 h. */
+interface Other extends Omit<OtherRace, "length"> {
+  id: number;
+  length: string;
+}
+const suggestions = [
+  "400 m",
+  "800 m",
+  "1500 m",
+  "Mile",
+  "3K",
+  "5K",
+  "10K",
+  "10 miles",
+  "1 h",
+  "Half",
+  "Marathon",
+];
 const kmText = (km?: number) => (km ? String(km) : "");
 const readKm = (text: string) => (/^\d{2,3}$/.test(text.trim()) ? Number(text) : undefined);
 
-function RaceFields({ race, onChange }: { race: Race; onChange: (race: Race) => void }) {
+function RaceFields<R extends { name: string; localDate: string }>({
+  race,
+  onChange,
+  children,
+}: {
+  race: R;
+  onChange: (race: R) => void;
+  children: ReactNode;
+}) {
   return (
     <>
       <label className={styles.field}>
@@ -29,19 +55,7 @@ function RaceFields({ race, onChange }: { race: Race; onChange: (race: Race) => 
           onChange={(event) => onChange({ ...race, name: event.target.value })}
         />
       </label>
-      <label className={styles.field}>
-        Distance
-        <select
-          value={race.race}
-          onChange={(event) => onChange({ ...race, race: event.target.value as PlannedRace })}
-        >
-          {plannedRaceSchema.options.map((option) => (
-            <option key={option} value={option}>
-              {raceLabels[option]}
-            </option>
-          ))}
-        </select>
-      </label>
+      {children}
       <label className={styles.field}>
         Date
         <input
@@ -55,18 +69,45 @@ function RaceFields({ race, onChange }: { race: Race; onChange: (race: Race) => 
   );
 }
 
+function LengthField({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+  const invalid = !!value.trim() && !readLength(value);
+  return (
+    <label className={styles.field}>
+      Distance or time
+      <input
+        value={value}
+        required
+        list="race-lengths"
+        placeholder="800 m or 1 h"
+        autoComplete="off"
+        maxLength={20}
+        aria-invalid={invalid}
+        onChange={(event) => onChange(event.target.value)}
+      />
+      {invalid && (
+        <small className={styles.warning}>Add a unit, such as 800 m, 10 km, 10 miles or 1 h.</small>
+      )}
+    </label>
+  );
+}
+
 /** Asks for everything a plan needs. A new draft keeps past days and days that were changed. */
 export function SetupForm({ plans, onDone }: { plans: Plans; onDone: () => void }) {
   const current = plans.draft ?? plans.approved;
   const settings = current?.settings;
   const isOver = settings?.races.every(({ localDate }) => localDate < plans.localDate);
   const nextRace = useRef(settings?.races.length ?? 0);
-  const [races, setRaces] = useState<Race[]>(() => {
-    const goal: Race = { id: -1, name: "", race: "10k", localDate: "", priority: "A" };
-    if (!settings || isOver) return [goal];
-    const all = settings.races.map((race, id) => ({ ...race, id }));
-    return all.sort((a, b) => a.priority.localeCompare(b.priority));
+  const [goal, setGoal] = useState<GoalRace>(() => {
+    const known = settings?.races.find((race): race is GoalRace => race.priority === "A");
+    return !known || isOver ? { name: "", race: "10k", localDate: "", priority: "A" } : known;
   });
+  const [others, setOthers] = useState<Other[]>(() =>
+    (isOver ? [] : (settings?.races ?? []))
+      .flatMap((race, id) =>
+        race.priority === "A" ? [] : { ...race, id, length: lengthText(race.length) },
+      )
+      .sort((a, b) => a.priority.localeCompare(b.priority)),
+  );
   const [goalTime, setGoalTime] = useState(
     settings && !isOver ? formatTime(settings.goalTimeS) : "",
   );
@@ -84,9 +125,8 @@ export function SetupForm({ plans, onDone }: { plans: Plans; onDone: () => void 
   const [discard] = useState(() => () => setDirty(false));
   useUnsavedWarning(dirty, discard);
 
-  const goal = races.find(({ priority }) => priority === "A");
-  const others = races.filter((race) => race !== goal);
-  const change = (next: Race) => setRaces(races.map((race) => (race.id === next.id ? next : race)));
+  const change = (next: Other) =>
+    setOthers(others.map((race) => (race.id === next.id ? next : race)));
 
   function build() {
     const goalTimeS = readTime(goalTime);
@@ -94,11 +134,17 @@ export function SetupForm({ plans, onDone }: { plans: Plans; onDone: () => void 
     if (!goalTimeS) return setProblem("Enter the goal time of your A race.");
     if (!currentWeekKm || !highestWeekKm)
       return setProblem("Enter your km a week now and the most you want to run.");
+    const races = others.flatMap(({ id: _, length: text, ...race }) => {
+      const length = readLength(text);
+      return length ? { ...race, length } : [];
+    });
+    if (races.length < others.length)
+      return setProblem("Enter the distance or time of every race.");
     setProblem(undefined);
     run(
       () =>
         buildDraft({
-          races: races.map(({ id: _, ...race }) => race),
+          races: [goal, ...races],
           goalTimeS,
           timesS: readTimes(times),
           currentWeekKm,
@@ -112,7 +158,6 @@ export function SetupForm({ plans, onDone }: { plans: Plans; onDone: () => void 
     );
   }
 
-  if (!goal) return null;
   const message = problem ?? error;
   return (
     <form
@@ -131,16 +176,40 @@ export function SetupForm({ plans, onDone }: { plans: Plans; onDone: () => void 
         <legend>A race</legend>
         <p>The race everything is planned for.</p>
         <div className={styles.fields}>
-          <RaceFields race={goal} onChange={change} />
+          <RaceFields race={goal} onChange={setGoal}>
+            <label className={styles.field}>
+              Distance
+              <select
+                value={goal.race}
+                onChange={(event) => setGoal({ ...goal, race: event.target.value as PlannedRace })}
+              >
+                {plannedRaceSchema.options.map((option) => (
+                  <option key={option} value={option}>
+                    {raceLabels[option]}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </RaceFields>
           <TimeField label="Goal time" value={goalTime} required onChange={setGoalTime} />
         </div>
       </fieldset>
       <fieldset>
         <legend>B and C races</legend>
-        <p>A B race gets two easy days before it and an easier week. A C race gets one easy day.</p>
+        <p>
+          Any distance or time counts, from 400 m to a one hour race. A B race gets two easy days
+          before it and an easier week. A C race gets one easy day.
+        </p>
+        <datalist id="race-lengths">
+          {suggestions.map((length) => (
+            <option key={length} value={length} />
+          ))}
+        </datalist>
         {others.map((race) => (
           <div key={race.id} className={styles.fields}>
-            <RaceFields race={race} onChange={change} />
+            <RaceFields race={race} onChange={change}>
+              <LengthField value={race.length} onChange={(length) => change({ ...race, length })} />
+            </RaceFields>
             <label className={styles.field}>
               Importance
               <select
@@ -159,20 +228,20 @@ export function SetupForm({ plans, onDone }: { plans: Plans; onDone: () => void 
               aria-label={`Remove ${race.name || "race"}`}
               onClick={() => {
                 setDirty(true);
-                setRaces(races.filter((item) => item !== race));
+                setOthers(others.filter((item) => item !== race));
               }}
             >
               Remove
             </button>
           </div>
         ))}
-        {races.length < 12 && (
+        {others.length < 11 && (
           <button
             type="button"
             onClick={() => {
               setDirty(true);
               const id = nextRace.current++;
-              setRaces([...races, { id, name: "", race: "5k", localDate: "", priority: "B" }]);
+              setOthers([...others, { id, name: "", length: "", localDate: "", priority: "B" }]);
             }}
           >
             + Add race

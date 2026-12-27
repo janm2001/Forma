@@ -1,5 +1,6 @@
 import type { DayKind, PlannedRace, Training } from "@forma/contracts";
 
+export type Side = "slower" | "faster";
 /** One workout of the built-in lists. Percentages of @goal are for the race specific phase. */
 export interface Workout {
   kind: DayKind;
@@ -8,6 +9,8 @@ export interface Workout {
   title?: string;
   text: string;
   link?: string;
+  // In the race supportive phase of 1500 m to 5K, the side of race pace a workout trains.
+  side?: Side;
   // The afternoon of a special block.
   afternoon?: string;
 }
@@ -18,6 +21,11 @@ const davisEvents = "https://runningwritings.com/2023/12/percentage-based-traini
 const davis10k = "https://runningwritings.com/2024/10/percentage-based-10k-training.html";
 const davisHalf = "https://runningwritings.com/2025/07/sub-70-half-marathon-training.html";
 const rubio = "https://img.runningwarehouse.com/pdf/middle_distance_guide.pdf";
+const bakken = "https://www.mariusbakken.com/norwegian-model-revisited.html";
+const ingebrigtsen =
+  "https://www.letsrun.com/news/2024/05/jakob-ingebrigtsen-preps-for-pre-breakdown-of-his-latest-training-session/";
+const mixed = "https://allthingsrunning.substack.com/p/workout-breakdowns-the-different";
+const toga = "https://www.togaperformance.com/training-plans/5k/";
 const canova =
   "https://static1.squarespace.com/static/5ee7adf2d2607b6317b264a2/t/617b39fd2ab06110f223ae2d/1635465725741/The-Methods-of-Renato-Canova.pdf";
 
@@ -58,6 +66,21 @@ const near = (text: string, link = davisEvents, title?: string): Workout => ({
   text,
   link,
   title,
+});
+/** Speed and endurance grow apart in the race supportive phase, as Canova and Davis train them. */
+const slower = (text: string, link = rubio): Workout => ({ ...near(text, link), side: "slower" });
+const faster = (text: string, link = rubio): Workout => ({ ...speed(text, link), side: "faster" });
+const steadySide = (km: number, pace: string): Workout => ({ ...steady(km, pace), side: "slower" });
+const fasterHills = (count: number): Workout => ({ ...hills(count), side: "faster" });
+/**
+ * Short fast reps after threshold. It is the threshold day of a week, but it needs the recovery of
+ * a hard workout.
+ */
+const thresholdPlus = (work: string, fast: string, link?: string): Workout => ({
+  kind: "workout",
+  training: "threshold",
+  text: `${work} 60s jog after last, ${fast}`,
+  link,
 });
 export const hills = (count: number): Workout => ({
   kind: "workout",
@@ -119,14 +142,36 @@ const pyramid = (sets: number) =>
     })
     .join(", ");
 
+/** John Davis ends 2 km close to threshold with faster and faster reps. */
+const davisPlus10k = speed(
+  `1x2km @96% 10k 4min jog after last, ${ladder(
+    [
+      [600, 150],
+      [400, 150],
+      [300, 150],
+      [200, 270],
+      [600, 150],
+      [400, 150],
+      [300, 150],
+      [200, 0],
+    ],
+    "@110% 10k",
+  )}`,
+  davis10k,
+  "2 km + 2×(600, 400, 300, 200 m)",
+);
+
 export interface Program {
   // The biggest controlled threshold workout, in kilometres.
   thresholdKm: number;
   // Race pace workouts, from the first to the last one before the race.
   racePace: { text: string; link: string }[];
+  // From the first to the last. The race supportive phase uses them in its hill weeks.
+  thresholdPlus: Workout[];
   // The endurance day in the general phase, every third week.
   generalSteady?: [Workout, Workout];
-  // One row per week, counted back from the race. The first row is the last week of the phase.
+  // One row per week, counted back from the race. The first row is the last week of the phase. When
+  // recovery leaves no room for a whole row, the first workouts of a row with sides stay.
   supportive: Workout[][];
   specific: Workout[][];
   blocks: { supportive: Workout; specific: Workout };
@@ -134,6 +179,22 @@ export interface Program {
 
 const steps = (link: string, texts: string[]) => texts.map((text) => ({ text, link }));
 const T = threshold;
+const plus1500 = [
+  thresholdPlus("10x400m @threshold", "6x200m @1500m 90s jog", ingebrigtsen),
+  thresholdPlus("12x400m @threshold", "8x200m @1500m 90s jog", ingebrigtsen),
+  thresholdPlus("12x400m @threshold", "10x200m @1500m 90s jog", ingebrigtsen),
+] as const;
+// Marius Bakken runs both parts close to 3K pace. Here the first part stays at threshold.
+const plus3k = [
+  thresholdPlus("5x1km @threshold", "4x300m @3k 90s jog", bakken),
+  thresholdPlus("5x1km @threshold", "5x300m @3k 90s jog", bakken),
+  thresholdPlus("5x1km @threshold", "6x300m @3k 90s jog", bakken),
+] as const;
+const plus5k = [
+  thresholdPlus("6x1km @threshold", "4x200m @1500m 90s jog", toga),
+  thresholdPlus("6x1km @threshold", "6x200m @1500m 90s jog", toga),
+  thresholdPlus("6x1km @threshold", "8x200m @1500m 90s jog", toga),
+] as const;
 
 export const programs: Record<PlannedRace, Program> = {
   "1500m": {
@@ -145,13 +206,18 @@ export const programs: Record<PlannedRace, Program> = {
       "4x600m @goal 210s jog",
       "3x800m @goal 270s jog",
     ]),
+    thresholdPlus: [
+      ...plus1500,
+      // As Jakob Ingebrigtsen ran it in 2024, with the first part at 5K effort.
+      thresholdPlus("12x400m @5k", "10x200m @1500m 90s jog", ingebrigtsen),
+    ],
     supportive: [
-      [T(3000, 9), T(400, 8), racePaceStep],
-      [T(2000, 8), T(1000, 8), speed("12x200m @110% 1500m 2min jog")],
-      [T(3000, 9), T(400, 8), near("6x800m @90% 1500m 2min jog")],
-      [T(2000, 8), T(1000, 8), hills(20)],
-      [T(3000, 9), T(400, 8), near("5x1km @85% 1500m 2min jog")],
-      [T(2000, 8), T(1000, 8), hills(18)],
+      [slower("4x1km @3k 150s jog"), faster("4x400m @800m 4min jog"), T(1000, 6)],
+      [slower("5x800m @3k 2min jog"), fasterHills(20), plus1500[2]],
+      [slower("3x1600m @5k 150s jog"), faster("6x300m @800m 3min jog"), T(2000, 6)],
+      [slower("5x1km @5k 2min jog"), plus1500[1], fasterHills(20)],
+      [slower("6x800m @5k 90s jog"), faster("8x200m @800m 2min jog"), T(2000, 6)],
+      [slower("12x400m @5k 1min jog"), fasterHills(18), plus1500[0]],
     ],
     specific: [
       [tuneUp("4x800m")],
@@ -176,13 +242,22 @@ export const programs: Record<PlannedRace, Program> = {
       "5x800m @goal 150s jog",
       "4x1km @goal 3min jog",
     ]),
+    thresholdPlus: [
+      ...plus3k,
+      // Four days before a race, both parts close to 3K pace.
+      thresholdPlus("4x1km @3k", "4x300m @3k 90s jog", bakken),
+    ],
     supportive: [
-      [T(2000, 8), T(400, 8), racePaceStep],
-      [T(3000, 9), T(1000, 8), speed("16x200m @110% 3k 2min jog")],
-      [T(2000, 8), T(400, 8), hills(20)],
-      [T(3000, 9), T(1000, 8), near("4x1600m @90% 3k 3min jog")],
-      [T(2000, 8), T(400, 8), hills(18)],
-      [T(3000, 9), T(1000, 8), speed("12x200m @110% 3k 2min jog")],
+      [slower("4x1200m @5k 2min jog"), faster("6x400m @1500m 3min jog"), T(1000, 6)],
+      [slower("3x1600m @5k 150s jog"), fasterHills(20), plus3k[2]],
+      [slower("5x1km @5k 2min jog"), faster("8x300m @1500m 2min jog"), T(2000, 6)],
+      [slower("6x800m @5k 90s jog"), plus3k[1], fasterHills(20)],
+      [
+        slower("4x1600m @90% 3k 3min jog", davisEvents),
+        faster("16x200m @110% 3k 2min jog", davisEvents),
+        T(2000, 6),
+      ],
+      [slower("5x1km @10k 90s jog"), fasterHills(18), plus3k[0]],
     ],
     specific: [
       [tuneUp("4x800m")],
@@ -206,13 +281,14 @@ export const programs: Record<PlannedRace, Program> = {
       "5x1200m @goal 3min jog",
       "3x1600m @goal 3min jog",
     ]),
+    thresholdPlus: [...plus5k],
     supportive: [
-      [T(2000, 10), T(400, 8), racePaceStep],
-      [steady(9, "@90% 5k"), T(1000, 8), speed("16x200m @110% 5k 90s jog")],
-      [T(2000, 10), T(1000, 9), hills(20)],
-      [steady(8, "@90% 5k"), T(400, 8), speed("12x300m @107% 5k 105s jog")],
-      [T(2000, 10), T(1000, 9), hills(18)],
-      [steady(12, "@85% 5k"), T(400, 8), speed("12x200m @110% 5k 90s jog")],
+      [steadySide(10, "@90% 5k"), faster("10x400m @3k 90s jog"), T(1000, 8)],
+      [steadySide(14, "@85% 5k"), fasterHills(20), plus5k[2]],
+      [steadySide(9, "@90% 5k"), faster("12x300m @107% 5k 105s jog", davisEvents), T(2000, 8)],
+      [steadySide(8, "@90% 5k"), plus5k[1], fasterHills(20)],
+      [steadySide(7, "@90% 5k"), faster("16x200m @110% 5k 90s jog", davisEvents), T(2000, 8)],
+      [steadySide(12, "@85% 5k"), fasterHills(18), plus5k[0]],
     ],
     specific: [
       [tuneUp("4x1km")],
@@ -240,6 +316,11 @@ export const programs: Record<PlannedRace, Program> = {
       "1x3km @goal 3min jog after last, 2x2km @goal 3min jog after last, 1x1km @goal",
     ]),
     generalSteady: [steady(14, "@85% 10k", davis10k), steady(16, "@85% 10k", davis10k)],
+    thresholdPlus: [
+      davisPlus10k,
+      thresholdPlus("6x1km @threshold", "4x300m @5k 90s jog", mixed),
+      thresholdPlus("4x1600m @threshold", "4x200m @1500m 90s jog", mixed),
+    ],
     supportive: [
       [T(2000, 10), T(400, 8), racePaceStep],
       [
@@ -253,25 +334,7 @@ export const programs: Record<PlannedRace, Program> = {
         speed("10x500m @110% 10k 2min jog"),
       ],
       [longReps(3000, 15), T(400, 8), hills(20)],
-      [
-        steady(14, "@90% 10k", davis10k),
-        T(1000, 12),
-        speed(
-          `${ladder(
-            [
-              [400, 120],
-              [300, 120],
-              [200, 240],
-              [400, 120],
-              [300, 120],
-              [200, 0],
-            ],
-            "@110% 10k",
-          )}`,
-          davis10k,
-          "2×(400, 300, 200 m) at 110%",
-        ),
-      ],
+      [steady(14, "@90% 10k", davis10k), T(1000, 12), davisPlus10k],
       [T(3000, 12), T(1000, 10), hills(18)],
       [steady(16, "@85% 10k", davis10k), T(2000, 10), speed("8x500m @110% 10k 2min jog")],
     ],
@@ -330,6 +393,8 @@ export const programs: Record<PlannedRace, Program> = {
       "7x2km @goal 1km float @85% goal",
       "5x3km @goal 1km float @85% goal",
     ]),
+    // Adapted. The coaches read for this give no example for the half marathon.
+    thresholdPlus: [thresholdPlus("8x1km @threshold", "6x400m @5k 90s jog")],
     supportive: [
       [T(3000, 12), T(1000, 10), racePaceStep],
       [

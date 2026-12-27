@@ -37,9 +37,6 @@
 .index {
   padding-right: clamp(28px, 3.55vw, 57px);
 }
-.index h2 {
-  padding: 24px 12px 6px;
-}
 .index a {
   display: flex;
   align-items: center;
@@ -68,6 +65,43 @@
 }
 .index small[data-on="true"] {
   color: var(--accent);
+}
+.found {
+  display: block;
+  padding: 24px 12px 6px;
+}
+.group {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 52px;
+  padding: 8px 12px;
+  border-bottom: var(--border);
+  color: var(--ink);
+  font-weight: 400;
+  text-align: left;
+  text-transform: inherit;
+  letter-spacing: inherit;
+}
+.group:hover {
+  background: var(--selection);
+}
+/* The open principle is inside this closed group. */
+.group[data-current="true"] {
+  box-shadow: inset 3px 0 var(--plot);
+}
+.group small {
+  margin-left: auto;
+}
+.group::after {
+  content: "+";
+  width: 1ch;
+  color: var(--accent);
+  font-size: 18px;
+}
+.group[aria-expanded="true"]::after {
+  content: "−";
 }
 .index input {
   width: 100%;

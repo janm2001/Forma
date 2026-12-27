@@ -1,27 +1,37 @@
 import {
   expandSteps,
+  type GoalRace,
+  type PaceRace,
   type PlannedRace,
   type PlanSettings,
-  plannedRaceSchema,
+  paceRaceSchema,
+  type RaceLength,
+  raceDistanceM,
   type WorkoutPreview,
   type WorkoutStep,
 } from "@forma/contracts";
 import { preview } from "../workouts/preview";
 
-export const raceDistanceM: Record<PlannedRace, number> = {
-  "1500m": 1500,
-  "3k": 3000,
-  "5k": 5000,
-  "10k": 10000,
-  half: 21097.5,
+const races = paceRaceSchema.options;
+/** What a pace is called in a title. */
+export const paceNames: Record<PaceRace, string> = {
+  "800m": "800 m pace",
+  "1500m": "1500 m pace",
+  "3k": "3K pace",
+  "5k": "5K pace",
+  "10k": "10K pace",
+  half: "half marathon pace",
 };
-const races = plannedRaceSchema.options;
 
 /** Percent of pace, as John Davis uses it. 95% of 3:10/km is 5% slower, 3:19.5/km. */
 export const atPercent = (paceSPerKm: number, percent: number) => paceSPerKm * (2 - percent / 100);
 
-/** Fills in missing races from the nearest known one. Neighbouring races are 5% apart. */
-export function currentPaces(timesS: PlanSettings["timesS"]): Record<PlannedRace, number> {
+// Neighbouring races are 5% apart. From 800 m to 1500 m it is 7%, or 4–5 seconds a lap.
+const [shortStep, step] = [1.07, 1.05];
+const spread = races.map((_, index) => (index ? shortStep * step ** (index - 1) : 1));
+
+/** Fills in missing races from the nearest known one. */
+export function currentPaces(timesS: PlanSettings["timesS"]): Record<PaceRace, number> {
   const known = races.flatMap((race, index) => {
     const timeS = timesS[race];
     return timeS ? [{ index, pace: (timeS * 1000) / raceDistanceM[race] }] : [];
@@ -30,13 +40,36 @@ export function currentPaces(timesS: PlanSettings["timesS"]): Record<PlannedRace
     const distance = Math.min(...known.map((item) => Math.abs(item.index - index)));
     const nearest = known
       .filter((item) => Math.abs(item.index - index) === distance)
-      .map(({ index: from, pace }) => pace * 1.05 ** (index - from));
+      .map(({ index: from, pace }) => (pace * (spread[index] ?? 1)) / (spread[from] ?? 1));
     return nearest.reduce((sum, pace) => sum + pace, 0) / nearest.length;
   });
-  return Object.fromEntries(races.map((race, i) => [race, paces[i]])) as Record<
-    PlannedRace,
-    number
-  >;
+  return Object.fromEntries(races.map((race, i) => [race, paces[i]])) as Record<PaceRace, number>;
+}
+
+/** The pace for any distance, between the two nearest races or beyond the last one. */
+export function paceAt(distanceM: number, current: Paces["current"]) {
+  const [shortest, longest] = [raceDistanceM["800m"], raceDistanceM.half];
+  if (distanceM < shortest)
+    return (
+      current["800m"] *
+      shortStep ** (Math.log(distanceM / shortest) / Math.log(raceDistanceM["1500m"] / shortest))
+    );
+  // Every time the distance doubles, the pace is one step slower.
+  if (distanceM >= longest) return current.half * step ** Math.log2(distanceM / longest);
+  const index = races.findIndex((race) => raceDistanceM[race] > distanceM);
+  const [from, to] = [races[index - 1] ?? "800m", races[index] ?? "half"];
+  const share =
+    Math.log(distanceM / raceDistanceM[from]) / Math.log(raceDistanceM[to] / raceDistanceM[from]);
+  return current[from] + (current[to] - current[from]) * share;
+}
+
+/** The distance of a race. A race over a set time is as long as you can run in it now. */
+export function raceMetres(length: RaceLength, current: Paces["current"]) {
+  if ("distanceM" in length) return length.distanceM;
+  let metres = 10000;
+  // Each round uses the pace of the last estimate. It settles after a few.
+  for (let i = 0; i < 12; i++) metres = (length.durationS * 1000) / paceAt(metres, current);
+  return Math.round(metres / 100) * 100;
 }
 
 // Rep length and percent of 10K pace that keep threshold controlled.
@@ -58,7 +91,7 @@ export function thresholdPercent(repM: number) {
 }
 
 export interface Paces {
-  current: Record<PlannedRace, number>;
+  current: Record<PaceRace, number>;
   goal: number;
 }
 export function pacesOf(settings: PlanSettings): Paces & { race: PlannedRace } {
@@ -70,13 +103,13 @@ export function pacesOf(settings: PlanSettings): Paces & { race: PlannedRace } {
   };
 }
 export function goalRace({ races: all }: PlanSettings) {
-  const race = all.find(({ priority }) => priority === "A");
+  const race = all.find((item): item is GoalRace => item.priority === "A");
   if (!race) throw new Error("Missing A race");
   return race;
 }
 
 const targets =
-  /(?:(\d+(?:\.\d+)?)\s*(min|km|m|s)\s*(?:float\s*)?)?@\s*(?:(\d{2,3}(?:\.\d+)?)%\s*(?:of\s+)?)?(goal|threshold|1500m|3k|5k|10k|half(?:[ -]?marathon)?|hm)\b(?:\s+pace\b)?/gi;
+  /(?:(\d+(?:\.\d+)?)\s*(min|km|m|s)\s*(?:float\s*)?)?@\s*(?:(\d{2,3}(?:\.\d+)?)%\s*(?:of\s+)?)?(goal|threshold|800m|1500m|3k|5k|10k|half(?:[ -]?marathon)?|hm)\b(?:\s+pace\b)?/gi;
 
 /** Replaces @goal, @threshold, @10k and @95% 10k with a pace in minutes per kilometre. */
 export function resolveText(text: string, { current, goal }: Paces) {
@@ -99,7 +132,7 @@ export function resolveText(text: string, { current, goal }: Paces) {
         const perUnitM = { km: 1000, m: 1, min: 60000 / (ten * 1.05), s: 1000 / (ten * 1.05) };
         const repM = length * (perUnitM[unit?.toLowerCase() as keyof typeof perUnitM] ?? 1);
         pace = atPercent(ten, thresholdPercent(repM));
-      } else pace = current[(/^h/.test(key) ? "half" : key) as PlannedRace];
+      } else pace = current[(/^h/.test(key) ? "half" : key) as PaceRace];
       const seconds = Math.round(atPercent(pace, Number(percent ?? 100)));
       const fixed = `@${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}/km`;
       return match.slice(0, match.indexOf("@")) + fixed;
@@ -149,8 +182,11 @@ export function durationOf(steps: WorkoutStep[], paces: Paces) {
   return Math.round(seconds);
 }
 
+// Track reps such as 1200 m and 1600 m keep their metres.
 const amount = (metres: number) =>
-  metres >= 1000 && metres % 100 === 0 ? `${metres / 1000} km` : `${metres} m`;
+  metres % 1000 === 0 || (metres > 2000 && metres % 100 === 0)
+    ? `${metres / 1000} km`
+    : `${metres} m`;
 
 /** A short name for a planned workout, such as 5×2 km race pace. */
 export function nameWorkout(text: string, steps: WorkoutStep[]) {
@@ -185,9 +221,21 @@ export function nameWorkout(text: string, steps: WorkoutStep[]) {
       ? `${main.count}×${length(main)}`
       : length(main);
   // The first pace belongs to the main work. A later one can be a float.
-  const [, percent, pace] = /@\s*(?:(\d+(?:\.\d+)?)\s*%)?\s*(\w*)/.exec(text) ?? [];
+  const [, percent, pace = ""] = /@\s*(?:(\d+(?:\.\d+)?)\s*%)?\s*(\w*)/.exec(text) ?? [];
+  const race = paceRaceSchema.safeParse(pace.toLowerCase()).data;
   const effort = percent
     ? ` at ${percent}%`
-    : ({ threshold: " threshold", goal: " race pace" }[pace?.toLowerCase() ?? ""] ?? "");
-  return `${name}${effort}${main.recovery?.kind === "float" ? " with float" : ""}`;
+    : race
+      ? ` at ${paceNames[race]}`
+      : ({ threshold: " threshold", goal: " race pace" }[pace.toLowerCase()] ?? "");
+  // Shorter reps after the main work are named too, as in threshold plus.
+  const [, second] = groups;
+  const isPlus =
+    groups.length === 2 &&
+    main === first &&
+    second &&
+    second.count > 1 &&
+    size(second) < size(main);
+  const plus = isPlus ? ` + ${second.count}×${length(second)}` : "";
+  return `${name}${effort}${main.recovery?.kind === "float" ? " with float" : ""}${plus}`;
 }

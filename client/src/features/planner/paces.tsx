@@ -1,10 +1,9 @@
-import { type Plan, plannedRaceSchema } from "@forma/contracts";
+import { type Plan, paceRaceSchema } from "@forma/contracts";
 import { useState } from "react";
-import { raceLabels } from "@/features/principles";
 import { formatPace } from "@/features/workouts";
 import { useUnsavedWarning } from "@/shared/unsaved";
 import { editTimes } from "./actions";
-import { formatTime, readTime } from "./format";
+import { formatTime, paceLabels, readTime } from "./format";
 import styles from "./planner.module.css";
 import { usePlanChange } from "./queries";
 import { readTimes, TimeField, TimesFields, timeTexts } from "./times-fields";
@@ -13,7 +12,7 @@ import { readTimes, TimeField, TimesFields, timeTexts } from "./times-fields";
 export function Paces({ plan }: { plan: Plan }) {
   const { settings, pacesSPerKm, goalPaceSPerKm } = plan;
   const [editing, setEditing] = useState(false);
-  const goal = settings.races.find(({ priority }) => priority === "A");
+  const goal = settings.races.find((race) => race.priority === "A");
   const pace = (seconds: number) => `${formatPace(Math.round(seconds))}/km`;
   return (
     <section className={styles.section}>
@@ -24,15 +23,15 @@ export function Paces({ plan }: { plan: Plan }) {
         <>
           <dl className={styles.paces}>
             <div>
-              <dt>Goal {goal && raceLabels[goal.race]}</dt>
+              <dt>Goal {goal && paceLabels[goal.race]}</dt>
               <dd>{pace(goalPaceSPerKm)}</dd>
               <dd>{formatTime(settings.goalTimeS)}</dd>
             </div>
-            {plannedRaceSchema.options.map((race) => {
+            {paceRaceSchema.options.map((race) => {
               const timeS = settings.timesS[race];
               return (
                 <div key={race}>
-                  <dt>{raceLabels[race]}</dt>
+                  <dt>{paceLabels[race]}</dt>
                   <dd>{pace(pacesSPerKm[race])}</dd>
                   <dd>{timeS ? formatTime(timeS) : "Calculated"}</dd>
                 </div>

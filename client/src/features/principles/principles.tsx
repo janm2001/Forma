@@ -34,6 +34,7 @@ export function Principles({ item }: { item?: string }) {
   const [reloads, setReloads] = useState(0);
   const [search, setSearch] = useState("");
   const [draftKey, setDraftKey] = useState("");
+  const [open, setOpen] = useState<Partial<Record<PrincipleSource, boolean>>>({});
   // Browsers create the key so that a repeated save cannot add the principle twice.
   useEffect(() => {
     setDirty(false);
@@ -43,6 +44,11 @@ export function Principles({ item }: { item?: string }) {
   useUnsavedWarning(dirty, discard);
 
   const journal = query.data;
+  // A link to a principle opens its group, so the athlete can see where it is.
+  const linked = journal?.find(({ key }) => key === item)?.source;
+  useEffect(() => {
+    if (item && linked) setOpen((groups) => ({ ...groups, [linked]: true }));
+  }, [item, linked]);
   if (!journal)
     return (
       <p role="status" className={styles.empty}>
@@ -91,21 +97,41 @@ export function Principles({ item }: { item?: string }) {
         </Link>
         {sections.map(({ source, items }) => {
           const found = items.filter(matches);
+          // A search shows every match, whether its group is open or not.
+          const shown = Boolean(words) || Boolean(open[source]);
           return (
             found.length > 0 && (
               <section key={source}>
-                <h2 className={styles.mono}>{sourceLabels[source]}</h2>
-                {found.map((entry) => (
-                  <Link
-                    key={entry.key}
-                    href={link(entry.key)}
-                    scroll={false}
-                    aria-current={entry.key === current ? "true" : undefined}
-                  >
-                    {entry.title}
-                    <small data-on={entry.active}>{state(entry)}</small>
-                  </Link>
-                ))}
+                <h2 className={styles.mono}>
+                  {words ? (
+                    <span className={styles.found}>{sourceLabels[source]}</span>
+                  ) : (
+                    <button
+                      type="button"
+                      className={styles.group}
+                      aria-expanded={shown}
+                      data-current={!shown && items.some(({ key }) => key === current)}
+                      onClick={() =>
+                        setOpen((groups) => ({ ...groups, [source]: !groups[source] }))
+                      }
+                    >
+                      {sourceLabels[source]}
+                      <small>{items.length}</small>
+                    </button>
+                  )}
+                </h2>
+                {shown &&
+                  found.map((entry) => (
+                    <Link
+                      key={entry.key}
+                      href={link(entry.key)}
+                      scroll={false}
+                      aria-current={entry.key === current ? "true" : undefined}
+                    >
+                      {entry.title}
+                      <small data-on={entry.active}>{state(entry)}</small>
+                    </Link>
+                  ))}
               </section>
             )
           );

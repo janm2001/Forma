@@ -1,16 +1,15 @@
-import { type PlanSettings, type PlannedRace, plannedRaceSchema } from "@forma/contracts";
-import { raceLabels } from "@/features/principles";
-import { formatTime, readTime } from "./format";
+import { type PaceRace, type PlanSettings, paceRaceSchema } from "@forma/contracts";
+import { formatTime, paceLabels, readTime } from "./format";
 import styles from "./planner.module.css";
 
-export type Times = Record<PlannedRace, string>;
+export type Times = Record<PaceRace, string>;
 export const timeTexts = (timesS?: PlanSettings["timesS"]) =>
   Object.fromEntries(
-    plannedRaceSchema.options.map((race) => [race, timesS?.[race] ? formatTime(timesS[race]) : ""]),
+    paceRaceSchema.options.map((race) => [race, timesS?.[race] ? formatTime(timesS[race]) : ""]),
   ) as Times;
 export const readTimes = (times: Times): PlanSettings["timesS"] =>
   Object.fromEntries(
-    plannedRaceSchema.options.flatMap((race) => {
+    paceRaceSchema.options.flatMap((race) => {
       const timeS = readTime(times[race]);
       return timeS ? [[race, timeS]] : [];
     }),
@@ -21,14 +20,16 @@ export function TimeField({
   value,
   onChange,
   required,
+  least = 180,
 }: {
   label: string;
   value: string;
   onChange: (value: string) => void;
   required?: boolean;
+  least?: number;
 }) {
   const seconds = readTime(value);
-  const invalid = !!value.trim() && (!seconds || seconds < 180 || seconds > 14400);
+  const invalid = !!value.trim() && (!seconds || seconds < least || seconds > 14400);
   return (
     <label className={styles.field}>
       {label}
@@ -56,11 +57,12 @@ export function TimesFields({
 }) {
   return (
     <>
-      {plannedRaceSchema.options.map((race) => (
+      {paceRaceSchema.options.map((race) => (
         <TimeField
           key={race}
-          label={raceLabels[race]}
+          label={paceLabels[race]}
           value={times[race]}
+          least={90}
           onChange={(value) => onChange({ ...times, [race]: value })}
         />
       ))}

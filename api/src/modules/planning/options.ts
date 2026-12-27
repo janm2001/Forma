@@ -26,6 +26,7 @@ const thresholds = [
 ] as const;
 
 function groupOf({ kind, training, text, title }: Workout) {
+  if (kind === "workout" && training === "threshold") return "Threshold plus";
   if (title?.startsWith("Fartlek")) return "Hills and fartlek";
   if (training === "racePace") return "Race pace";
   if (training === "speed") return "Faster than race pace";
@@ -39,6 +40,7 @@ export function planOptions(settings: PlanSettings, principles: Principle[]): Pl
   const { program, decide, paces, toGoalPace } = planContext(settings, principles);
   const workouts: Workout[] = [
     ...thresholds.flatMap(([repM, totals]) => totals.map((km) => threshold(repM, km))),
+    ...program.thresholdPlus.map((workout): Workout => ({ ...workout, training: "threshold" })),
     ...program.racePace.map(
       ({ text }): Workout => ({ kind: "workout", training: "racePace", text }),
     ),
@@ -71,6 +73,7 @@ export function planOptions(settings: PlanSettings, principles: Principle[]): Pl
   });
   const order = [
     "Threshold",
+    "Threshold plus",
     "Steady runs",
     "Race pace",
     "Close to race pace",

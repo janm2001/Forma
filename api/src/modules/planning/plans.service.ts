@@ -37,13 +37,13 @@ import {
   goalRace,
   nameWorkout,
   type Paces,
+  paceAt,
   pacesOf,
-  raceDistanceM,
   readWorkout,
   resolveText,
 } from "./paces";
 import { PrinciplesService } from "./principles.service";
-import { monday, type StoredDay } from "./weeks";
+import { metresOf, monday, type StoredDay } from "./weeks";
 
 type Row = TrainingPlan & { days: DayRow[] };
 const withDays = {
@@ -335,7 +335,8 @@ function present(row: Row, state: Plan["state"], principles: Principle[]): Plan 
   const raceDuration = ({ localDate, distanceM }: Pick<StoredDay, "localDate" | "distanceM">) => {
     const race = settings.races.find((item) => item.localDate === localDate);
     if (!race) return 0;
-    const [raceM, pace] = [raceDistanceM[race.race], paces.current[race.race]];
+    const raceM = metresOf(race, { paces });
+    const pace = paceAt(raceM, paces.current);
     return Math.round((raceM * pace + (distanceM - raceM) * easyPace(paces)) / 1000);
   };
   return {

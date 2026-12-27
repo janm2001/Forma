@@ -1,8 +1,15 @@
 import type { DayKind } from "@forma/contracts";
 import { offset } from "../intervals/overview";
-import { distanceOf, easyPace, nameWorkout, raceDistanceM, readWorkout } from "./paces";
+import { distanceOf, easyPace, nameWorkout, readWorkout } from "./paces";
 import { titled, type Workout, withWarmUp } from "./progressions";
-import { daysBetween, type PlanContext, type PlanWeek, type StoredDay } from "./weeks";
+import {
+  daysBetween,
+  isShortRace,
+  metresOf,
+  type PlanContext,
+  type PlanWeek,
+  type StoredDay,
+} from "./weeks";
 
 interface Placed {
   workout: Workout;
@@ -12,6 +19,12 @@ interface Placed {
 
 function explain({ workout, step }: Placed, week: PlanWeek, date: string, context: PlanContext) {
   const { goal, settings, decide } = context;
+  if (workout.kind === "workout" && workout.training === "threshold")
+    return "Threshold plus. Controlled threshold first, then short fast reps. It links your threshold to race pace and needs the recovery of a hard workout.";
+  if (workout.side && workout.training === "hills")
+    return "Hills build strength for speed. In this phase they take turns with fast reps on the track, and stop before the race specific phase.";
+  if (workout.side === "slower")
+    return "Slower than race pace, so you can hold race pace for longer. Speed has its own day in this phase.";
   switch (workout.training) {
     case "racePace": {
       if (step && step.number < step.total)
@@ -102,7 +115,7 @@ export function setDays(week: PlanWeek, workouts: Placed[], context: PlanContext
           title: race.name,
           text: "",
           // With 3 km of warm-up and 2 km of cool-down.
-          distanceM: Math.round(raceDistanceM[race.race] / 100) * 100 + 5000,
+          distanceM: Math.round(metresOf(race, context) / 100) * 100 + 5000,
           why: raceReasons[race.priority],
           principleKeys: [],
         },
@@ -164,14 +177,17 @@ export function easyDays(week: PlanWeek, set: StoredDay[], context: PlanContext)
   const loads = new Map<string, number>();
   for (const { localDate, kind, distanceM } of set) {
     const isBig = distanceM >= targetKm * 200;
+    const race = kind === "race" && week.races.find((item) => item.localDate === localDate);
     const load =
-      kind === "race" || kind === "block"
-        ? 3
-        : kind === "workout"
-          ? 2
-          : kind === "threshold" || kind === "steady"
-            ? 1 + Number(isBig)
-            : Number(kind === "tuneUp");
+      race && isShortRace(race, context)
+        ? 2
+        : kind === "race" || kind === "block"
+          ? 3
+          : kind === "workout"
+            ? 2
+            : kind === "threshold" || kind === "steady"
+              ? 1 + Number(isBig)
+              : Number(kind === "tuneUp");
     loads.set(localDate, Math.max(load, loads.get(localDate) ?? 0));
   }
   const load = (date: string, days: number) => loads.get(offset(date, days)) ?? 0;
