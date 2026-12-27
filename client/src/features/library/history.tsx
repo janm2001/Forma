@@ -69,12 +69,12 @@ export function History({
   partials: boolean;
 }) {
   const router = useRouter();
-  const { data, error, isPending, refetch } = useLibrary(range);
+  const { data, error, isPending, refetch } = useLibrary(range, key);
   const variation = data?.variations.find((v) => v.key === key);
   const link = (next: { metric?: Metric; range?: LibraryRange; partials?: boolean }) => {
     const query = { metric, range, partials, ...next };
     const params = new URLSearchParams({ variation: key, metric: query.metric });
-    if (query.range === "all") params.set("range", "all");
+    if (query.range === "recent") params.set("range", "recent");
     if (query.partials) params.set("partials", "1");
     return `/workouts?${params}`;
   };
@@ -105,7 +105,7 @@ export function History({
         )}
       </section>
     );
-  const all = data.activities.filter((a) => a.variationKey === key);
+  const all = data.activities;
   const shown = all.filter((a) => partials || !isPartial(a));
   const oldestFirst = [...shown].reverse();
   const surfaces = new Set(shown.map((a) => a.surface));

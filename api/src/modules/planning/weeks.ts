@@ -250,7 +250,7 @@ export function layWeeks(context: PlanContext): PlanWeek[] {
     const steps = lengths[phase] - (phase === "specific" ? 2 : 1);
     let targetKm = from + (top - from) * (steps > 0 ? Math.min(1, position / steps) : 1);
     if (easier) targetKm *= 0.85;
-    if (toRace <= 0) targetKm = highestWeekKm * 0.65;
+    if (toRace <= 0) targetKm = (highestWeekKm * decide.raceWeek().value) / 100;
     if (important) targetKm *= 0.85;
 
     let slots: Workout[] = [];

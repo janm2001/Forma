@@ -68,6 +68,9 @@ export function decisions(principles: Principle[], race: PlannedRace) {
         const { startPercent, endPercent } = phases[phase];
         return startPercent === null || endPercent === null ? null : { startPercent, endPercent };
       }),
+    /** Percent of the highest weekly distance in the week of the A race. */
+    raceWeek: (): { value: number; key?: string } =>
+      first("mileage", (rule) => rule.raceWeekPercent ?? null) ?? { value: 65 },
     /** The longest easy run in minutes, unless it is a long run. */
     easyRun: (phase: Phase): { value: number; key?: string } =>
       first("easyRun", (rule) => rule.phases[phase]) ?? { value: race === "half" ? 80 : 60 },

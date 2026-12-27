@@ -40,7 +40,7 @@ export default async function WorkoutsPage({
       <History
         variation={variation}
         metric={metric === "heart" || metric === "effort" ? metric : "pace"}
-        range={libraryRangeSchema.catch("recent").parse(read("range"))}
+        range={libraryRangeSchema.catch("all").parse(read("range"))}
         partials={read("partials") === "1"}
       />
     );
@@ -48,7 +48,7 @@ export default async function WorkoutsPage({
   return (
     <>
       <PageHeading page={pages.workouts} compact />
-      <WorkoutLibrary tab={read("tab")} />
+      <WorkoutLibrary tab={read("tab")} year={/^\d{4}$/.exec(read("year") ?? "")?.[0]} />
     </>
   );
 }

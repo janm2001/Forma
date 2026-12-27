@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { paceRaceSchema } from "./races";
 
 export const intentSchema = z.enum([
   "threshold",
@@ -9,6 +10,9 @@ export const intentSchema = z.enum([
   "speed",
   "hills",
   "fartlek",
+  "race",
+  // Run with a slower group. Only the kilometres count.
+  "group",
 ]);
 export type Intent = z.infer<typeof intentSchema>;
 export const surfaceSchema = z.enum(["road", "track", "trail", "treadmill"]);
@@ -64,6 +68,8 @@ export const activitySummarySchema = z.object({
     })
     .nullable(),
   strides: z.int(),
+  // Run with a slower group, by its pace or because the athlete said so. Only the kilometres count.
+  leftOut: z.boolean(),
   variationKey: z.string().nullable(),
   sets: z.array(
     z.object({
@@ -100,10 +106,39 @@ export const librarySchema = z.object({
   start: z.iso.date(),
   end: z.iso.date(),
   lastPullAt: z.iso.datetime().nullable(),
+  // Every imported run, also the ones this answer leaves out.
+  total: z.int(),
+  // Workouts of the period. The ones without a type come from all imported runs.
   variations: z.array(variationSchema),
   activities: z.array(activitySummarySchema),
 });
 export type Library = z.infer<typeof librarySchema>;
+export const runsQuerySchema = z.object({
+  year: z.coerce.number().int().min(1990).max(2100).optional(),
+  // The last run of the page before.
+  after: z.uuid().optional(),
+});
+export type RunsQuery = z.infer<typeof runsQuerySchema>;
+export const runsPageSchema = z.object({
+  total: z.int(),
+  years: z.array(z.int()),
+  activities: z.array(activitySummarySchema),
+  // Where the next page starts. Null on the last page.
+  next: z.uuid().nullable(),
+});
+export type RunsPage = z.infer<typeof runsPageSchema>;
+const raceRunSchema = z.object({
+  activity: activitySummarySchema,
+  // Null when the distance is not a usual one.
+  race: paceRaceSchema.nullable(),
+});
+export type RaceRun = z.infer<typeof raceRunSchema>;
+export const raceRunsSchema = z.object({
+  races: z.array(raceRunSchema),
+  // Close to a best time, but not marked as a race.
+  possible: z.array(raceRunSchema),
+});
+export type RaceRuns = z.infer<typeof raceRunsSchema>;
 
 // A segment covers one or more consecutive Garmin laps.
 export const segmentSchema = z.object({
@@ -138,15 +173,31 @@ export const intentRequestSchema = z.strictObject({
 export type IntentRequest = z.infer<typeof intentRequestSchema>;
 
 export const garminCheckSchema = z.object({ connected: z.literal(true) });
-export const importResultSchema = z.object({
-  start: z.iso.date(),
-  end: z.iso.date(),
+/** The last 90 days, or a year. Older runs say little about training now, so none are read. */
+export const importRangeSchema = z.enum(["recent", "year"]);
+export type ImportRange = z.infer<typeof importRangeSchema>;
+export const importRequestSchema = z.strictObject({ range: importRangeSchema });
+/** A running import, or how the last one ended. */
+export const importStatusSchema = z.object({
+  state: z.enum(["idle", "listing", "saving", "waiting", "done", "stopped", "failed"]),
+  range: importRangeSchema,
+  // Runs in Garmin. Null while the list is still being read.
+  total: z.int().nullable(),
+  // Runs that were looked at so far.
+  checked: z.int(),
   imported: z.int(),
   existing: z.int(),
   summaryOnly: z.int(),
+  // The same file under another Garmin ID.
+  duplicates: z.int(),
+  races: z.int(),
   // Runs that got a note from Intervals.icu.
   notes: z.int(),
   failed: z.int(),
+  // The first ones only.
   failures: z.array(z.object({ name: z.string(), localDate: z.string(), message: z.string() })),
+  message: z.string().nullable(),
 });
-export type ImportResult = z.infer<typeof importResultSchema>;
+export type ImportStatus = z.infer<typeof importStatusSchema>;
+export const isImporting = ({ state }: ImportStatus) =>
+  state === "listing" || state === "saving" || state === "waiting";

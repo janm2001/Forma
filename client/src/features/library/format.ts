@@ -1,4 +1,5 @@
-import type { ActivitySummary, Intent, Segment, Surface } from "@forma/contracts";
+import type { ActivitySummary, Intent, PaceRace, Segment, Surface } from "@forma/contracts";
+import { paceLabels } from "@/shared/race-time";
 
 export const intentLabels: Record<Intent, string> = {
   threshold: "Threshold",
@@ -9,6 +10,8 @@ export const intentLabels: Record<Intent, string> = {
   speed: "Speed",
   hills: "Hills",
   fartlek: "Fartlek",
+  race: "Race",
+  group: "Slower group",
 };
 export const surfaceLabels: Record<Surface, string> = {
   road: "Road",
@@ -59,6 +62,9 @@ const segmentLabels: Record<Segment["kind"], string> = {
 export function segmentName({ kind, number }: Segment) {
   return number === null ? segmentLabels[kind] : `${segmentLabels[kind]} ${number}`;
 }
+
+export const raceName = (race: PaceRace | null) =>
+  race === null ? "Other distance" : race === "half" ? "Half marathon" : paceLabels[race];
 
 export const mainSet = (activity: ActivitySummary) => activity.sets.find((set) => set.main);
 export function isPartial(activity: ActivitySummary) {

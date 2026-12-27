@@ -37,7 +37,9 @@ function decided(rule: PrincipleRule, phase: Phase) {
   }
   if (rule.affects === "mileage") {
     const { startPercent, endPercent } = rule.phases[phase];
-    return startPercent !== null && endPercent !== null;
+    if (startPercent !== null && endPercent !== null) return true;
+    // The race week ends the race specific phase.
+    return phase === "specific" && typeof rule.raceWeekPercent === "number";
   }
   if (rule.affects === "workouts") return workoutLines(rule.phases[phase]).length > 0;
   return rule.phases[phase] !== null;
@@ -102,7 +104,11 @@ function agrees(a: PrincipleRule, b: PrincipleRule, phase: Phase): boolean {
     return a.training !== b.training || samePresence(a.phases[phase], b.phases[phase]);
   if (a.affects === "mileage" && b.affects === "mileage") {
     const [x, y] = [a.phases[phase], b.phases[phase]];
-    return x.startPercent === y.startPercent && x.endPercent === y.endPercent;
+    return (
+      sameNumber(x.startPercent, y.startPercent) &&
+      sameNumber(x.endPercent, y.endPercent) &&
+      (phase !== "specific" || sameNumber(a.raceWeekPercent ?? null, b.raceWeekPercent ?? null))
+    );
   }
   if (
     (a.affects === "easyDays" && b.affects === "easyDays") ||

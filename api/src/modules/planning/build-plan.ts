@@ -4,6 +4,7 @@ import { distanceOf, nameWorkout, readWorkout } from "./paces";
 import { placeWorkouts } from "./place-workouts";
 import type { Workout } from "./progressions";
 import { isEasyDay } from "./schedule";
+import { varyWorkouts } from "./vary";
 import { layWeeks, planContext, type StoredDay } from "./weeks";
 
 /** Race pace grows toward the race, so the steps are counted back from the last one. */
@@ -15,7 +16,10 @@ function racePaceSteps(
   const own = list?.value.map((line) => ({ text: toGoalPace(line), link: undefined })) ?? [];
   // A short list from the journal follows the first built-in steps.
   const all = list
-    ? [...program.racePace.slice(0, Math.max(0, count - own.length)), ...own]
+    ? [
+        ...program.racePace.slice(0, Math.max(0, count - own.length)),
+        ...own.map((step) => ({ ...step, own: true })),
+      ]
     : program.racePace;
   return Array.from({ length: count }, (_, i) => all[Math.max(0, all.length - count + i)]);
 }
@@ -33,16 +37,32 @@ export function buildPlan(
   const total = placed.flat().filter(({ workout }) => isStep(workout)).length;
   const steps = racePaceSteps(total, context);
   let number = 0;
-  const set = weeks.flatMap((week, i) => {
-    const workouts = [...(placed[i] ?? [])]
+  const byWeek = weeks.map((week, i) =>
+    [...(placed[i] ?? [])]
       .sort((a, b) => (a.day ?? 0) - (b.day ?? 0))
       .map(({ workout, day }) => {
-        if (!isStep(workout)) return { workout, day };
+        if (!isStep(workout)) return { workout, day, phase: week.phase };
         const step = steps[number++];
-        return { day, workout: { ...workout, ...step }, step: { number, total } };
-      });
-    return setDays(week, workouts, context);
-  });
+        return {
+          day,
+          phase: week.phase,
+          workout: { ...workout, ...step },
+          step: { number, total },
+        };
+      }),
+  );
+  // A race pace step without a day is not in the plan.
+  const planned = byWeek.flat().filter(({ day }) => day !== undefined);
+  const keptTexts = kept.filter(({ kind }) => !isEasyDay(kind)).map(({ text }) => text);
+  const varied = varyWorkouts(planned, keptTexts, context.paces);
+  const newWorkout = new Map(planned.map((item, i) => [item, varied[i] ?? item.workout]));
+  const set = weeks.flatMap((week, i) =>
+    setDays(
+      week,
+      (byWeek[i] ?? []).map((item) => ({ ...item, workout: newWorkout.get(item) ?? item.workout })),
+      context,
+    ),
+  );
   const days = [...set, ...weeks.flatMap((week) => easyDays(week, set, context))].sort(
     (a, b) => a.localDate.localeCompare(b.localDate) || a.part - b.part,
   );

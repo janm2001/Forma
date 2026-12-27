@@ -71,7 +71,8 @@ export const subjectHints: Partial<Record<Subject, string>> = {
   specialBlock: "A plan has at most one. “Include” chooses the phase for it.",
   workoutsPerWeek: "The fewest and the most in a normal week. A race counts as one.",
   recovery: "The fewest easy days after each one, in every phase.",
-  mileage: "Percent of your highest weekly mileage, from the first to the last week of the phase.",
+  mileage:
+    "Percent of your highest weekly mileage, from the first to the last week of the phase. Race week is the week of your A race. Without a number it has 65%.",
   easyDays: "The fewest easy days between two workouts.",
   easyRun: "Minutes for one easy run. A long run can be longer. Other kilometres become a second run.",
   phaseWeeks: "Weeks in each phase.",
@@ -93,6 +94,7 @@ export function blankRule(subject: Subject): PrincipleRule {
       return {
         affects: subject,
         phases: all(() => ({ startPercent: null, endPercent: null })),
+        raceWeekPercent: null,
       };
     case "workoutsPerWeek":
       return { affects: subject, phases: all(() => ({ least: null, most: null })) };

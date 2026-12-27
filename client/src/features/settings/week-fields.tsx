@@ -127,7 +127,7 @@ export function WeekFields({
       </div>
       <p className={styles.note}>
         {cross.daysPerWeek
-          ? "Each of these days replaces an easy run with the same time, first on the days after hard work. You run fewer kilometres that week. Workouts stay."
+          ? "Each of these days replaces an easy run with the same time, first on the days after hard work. You then run fewer kilometres than your target, and the plan shows running and total time separately. Workouts stay."
           : "If you get injured easily, cross-training can replace some of your easy runs."}
       </p>
     </>

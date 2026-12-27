@@ -1,4 +1,9 @@
-import { activityEditSchema, intentRequestSchema, libraryRangeSchema } from "@forma/contracts";
+import {
+  activityEditSchema,
+  intentRequestSchema,
+  libraryRangeSchema,
+  runsQuerySchema,
+} from "@forma/contracts";
 import {
   BadRequestException,
   Body,
@@ -15,7 +20,7 @@ import {
   Put,
   Query,
 } from "@nestjs/common";
-import type { z } from "zod";
+import { z } from "zod";
 import { ActivitiesService } from "./activities.service";
 
 function allow(action: string | undefined, expected: string) {
@@ -38,9 +43,30 @@ export class ActivitiesController {
 
   @Get()
   @Header("Cache-Control", "no-store")
-  library(@Query("range") range: unknown, @Headers("x-forma-action") action?: string) {
+  library(
+    @Query("range") range: unknown,
+    @Query("variation") variation: unknown,
+    @Headers("x-forma-action") action?: string,
+  ) {
     allow(action, "refresh");
-    return this.activities.library(read(libraryRangeSchema, range ?? "recent"));
+    return this.activities.library(
+      read(libraryRangeSchema, range ?? "recent"),
+      read(z.string().max(2000).optional(), variation),
+    );
+  }
+
+  @Get("runs")
+  @Header("Cache-Control", "no-store")
+  runs(@Query() query: unknown, @Headers("x-forma-action") action?: string) {
+    allow(action, "refresh");
+    return this.activities.runs(read(runsQuerySchema, query));
+  }
+
+  @Get("races")
+  @Header("Cache-Control", "no-store")
+  races(@Headers("x-forma-action") action?: string) {
+    allow(action, "refresh");
+    return this.activities.races();
   }
 
   @Post("intent")

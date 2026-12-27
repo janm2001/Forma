@@ -240,6 +240,19 @@ export function RuleEditor({
                   <Cell rule={rule} phase={phase} onChange={onChange} />
                 </div>
               ))}
+              {rule.affects === "mileage" && (
+                <div data-last>
+                  <p aria-hidden="true">Race week</p>
+                  <NumberField
+                    label="Race week"
+                    suffix="%"
+                    min={10}
+                    max={150}
+                    value={rule.raceWeekPercent ?? null}
+                    onChange={(raceWeekPercent) => onChange({ ...rule, raceWeekPercent })}
+                  />
+                </div>
+              )}
             </div>
           )}
           {subjectHints[subject] && <p className={styles.hint}>{subjectHints[subject]}</p>}

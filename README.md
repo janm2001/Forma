@@ -53,10 +53,15 @@ Expand **Intervals.icu steps**, then select **Copy workout** and **Open calendar
 
 ## Workout library
 
-Set `GARMIN_API_KEY` in `api/.env` to your [Garmin Connect Personal API](https://developer.garmin.com/gc-developer-program/personal/personal-faq/) key, run `npm run migrate -w api`, and restart Forma. **Connections** checks access. **Import runs** in [Workouts](http://127.0.0.1:3000/workouts) reads the last 90 days in Europe/Zagreb. Forma never writes to Garmin.
+Set `GARMIN_API_KEY` in `api/.env` to your [Garmin Connect Personal API](https://developer.garmin.com/gc-developer-program/personal/personal-faq/) key, run `npm run migrate -w api`, and restart Forma. **Connections** checks access. In [Workouts](http://127.0.0.1:3000/workouts), **Import new runs** reads the last 90 days in Europe/Zagreb and **Import last year** reads the last 12 months. Older runs are never read. Forma never writes to Garmin.
 
-- Repeat imports skip complete runs and retry runs that only have a summary. Your edits are kept. Older runs stay stored when the 90-day window moves on.
-- The watch file supplies laps, the prescribed reps and your RPE. It does not say whether reps were meant as threshold or race pace. **Needs review** asks for that once per variation.
+- An import works in the background. You can leave the page, and **Stop** keeps what is saved. Starting it again continues where it ended, also after a restart of Forma. Garmin allows about 100 requests a minute, so Forma stays at 80. A year of about 480 runs takes 6 minutes the first time. If Garmin still asks for a pause, Forma waits 1, 2 and then 5 minutes before it gives up.
+- Repeat imports skip complete runs and retry runs that only have a summary. Your edits are kept. A file Garmin lists twice is imported once.
+- **All runs** shows 50 runs at a time and can be limited to one year. The workout tabs show every imported workout. A session history can be limited to the last 90 days.
+- The watch file supplies laps and the prescribed reps. It does not say whether reps were meant as threshold or race pace. **Needs review** asks for that once per variation, for all imported runs.
+- **RPE** follows the type of run: 7 for threshold, 8 for threshold with reps up to 1 km or 3 min, 9 for hills and fartlek and 10 for races. Easy runs and other workouts keep the value from Garmin. What you enter in Forma stays.
+- **Slower groups:** a workout whose middle rep is slower than 4:00/km stays out of the workout history, the paces and the suggestions. Its kilometres still count, and **All runs** shows it as “slower group”. Choose a type in the run to count it anyway, or choose **Slower group** to leave out a faster one.
+- **Races** are found by distance and time, because Garmin marks almost none. A run of a race distance without reps counts as a race within 5% of your time in [Settings](#settings), or when Garmin marks it. Up to 10% slower, the **Races** tab asks you. You can add or remove the mark in any run.
 - Reviewed workouts are grouped by effort and rep length. The number of reps and the recovery do not matter. A distance counts as time at 3:20/km: 45 s, 1 min and 400 m go together, then 3 min with 1 km, 5 to 8 min with 2 km, and 10 min with 3 km. Anything longer is its own group. 30 s reps stay apart from 1 min. Workouts that need review are listed one by one.
 - Strides after an easy run, warm-up, recovery and cool-down come from the laps. Only the main set counts toward pace and heart rate. A session with fewer completed reps than the watch prescribed counts as partial. A rep counts as completed from 95% of its length.
 - A session with reps opens with a pace graph. Each bar is a lap: width is time and height is average pace. Reps are red, the warm-up and cool-down are gray, recoveries are light gray, and the dashed line is the average rep pace. Hover, tap or use the arrow keys to read each bar. The full list of reps expands below it.
@@ -69,15 +74,16 @@ Set `GARMIN_API_KEY` in `api/.env` to your [Garmin Connect Personal API](https:/
 Run `npm run migrate -w api`, restart Forma and open [Settings](http://127.0.0.1:3000/settings). It holds what the planner needs to know about your week. The plan form starts from the same values and saves them back, so there is one answer. Changing Settings never changes a plan. Build a new draft to use them.
 
 - **Times you can run now** set your training paces. One is enough. **New race times** in the planner saves them here too. The goal time belongs to the race, so it stays in the plan.
-- **Km a week now** and **Most km a week** are where a plan starts and the highest week it reaches.
-- **Cross-training** is off by default. One to three days a week replace an easy run with the same time on the bike, on the elliptical, swimming or aqua jogging. The days after hard work come first. Workouts, the day before a race and the last week stay. The kilometres of a replaced run are not moved to other days, so you run less.
+- **Km a week now** and **Most km a week** are where a plan starts and the highest week it reaches, before cross-training replaces some of the running.
+- **Cross-training** is off by default. One to three days a week replace an easy run with the same time on the bike, on the elliptical, swimming or aqua jogging. The days after hard work come first. Workouts, the day before a race and the last week stay. The kilometres of a replaced run are not moved to other days, so you run less while the total work stays about the same.
 
 ## Coaching principles
 
 Run `npm run migrate -w api`, restart Forma and open [Principles](http://127.0.0.1:3000/principles). It is a journal of what you want in your training. The [planner](#planner) follows the principles that are on.
 
 - Write the principle in your own words. Then choose the races it is for, what it decides, and the answer for the General, Race supportive and Race specific phases.
-- A principle can decide a type of training (leave out, include or days a week), weekly mileage as a percent of your highest week, how many workouts a week has, the longest easy run in minutes, the easy days after each kind of workout, the length of each phase, or the workouts to use. Workouts use the same shorthand as Create workout, one per line. Their paces can also be a percent, such as `7x1km @95% 10k pace 1km float @80% 10k pace`.
+- A principle can decide a type of training (leave out, include or days a week), weekly mileage as a percent of your highest week with its own number for race week, how many workouts a week has, the longest easy run in minutes, the easy days after each kind of workout, the length of each phase, or the workouts to use. Workouts use the same shorthand as Create workout, one per line. Their paces can also be a percent, such as `7x1km @95% 10k pace 1km float @80% 10k pace`.
+- Plans follow the numbers of a principle, never its text. The form reminds you when you change only the text.
 - **Draft** principles stay out of plans. **Turn on** needs at least one race and one phase. A principle that decides nothing is kept as a **Note**.
 - **Disagrees with** lists principles that give another answer for the same race and phase. A plan follows your own approach first, then John Davis, Renato Canova and Marius Bakken. Lists of workouts never disagree.
 - **From** and **Link** record where the idea comes from. The list groups principles by **From**. Click a group, such as **My approach**, to show or hide its principles. A search shows matches from every group.
@@ -87,11 +93,20 @@ Run `npm run migrate -w api`, restart Forma and open [Principles](http://127.0.0
 Run `npm run migrate -w api`, restart Forma and open [Planner](http://127.0.0.1:3000/planner). Enter an A race with a goal time, any B and C races, at least one time you can run now and your kilometres a week. Forma builds every day backward from the A race with fixed rules, without AI. The A race can be 1500 m, 3K, 5K, 10K or half marathon, from 4 weeks to a year away. B and C races can have any distance or time, such as `800 m`, `10 miles` or `1 h`.
 
 1. **Draft.** Select a day to see the workout, its paces, why it is there and which principle it follows. **Check** lists every rule or principle the plan misses. It never blocks you.
-2. **Change a day.** Press **−** or **+** to change the reps or kilometres. This saves right away. You can also pick or write another workout, swap two days, and add or remove an evening run. Your change never moves other days. Races only move under **Change races or kilometres**.
-3. **Approve plan.** Overview and Planner then show today’s workout with **Open in Create workout**. Sending it stays a separate step.
-4. **New race times** gives every coming workout new paces. **Change races or kilometres** builds a new draft. Past days and days you changed stay, and the approved plan stays active until you approve the draft.
+2. **Change a day.** Press **−** or **+** to change the reps or kilometres. This saves right away. You can also pick or write another workout, swap two days, and add or remove an evening run. **Make it one 13 km run** turns an easy double into one run, up to your longest easy run. **Change workout** asks whether the evening run stays. Your change never moves other days. Races only move under **Races and kilometres**.
+3. **Approve plan.** The plan is then final. Overview and Planner show today’s workout with **Open in Create workout**. Sending it stays a separate step.
+4. **Adjust plan** copies the approved plan into a draft. There you can change days, **New race times** gives every coming workout new paces, and **Races and kilometres** builds the plan again. Past days and days you changed stay. The approved plan stays active until you approve the draft, and **Discard** drops your changes.
+5. **Export PDF** opens the plan as a printed schedule with one row per week, after John Davis’s 10K plan. Select **Save as PDF** and choose Save as PDF as the printer. The last page explains every pace the plan uses. It works for a draft and for the approved plan.
 
-The **km / min** switch above the calendar shows every run and week in kilometres or in time. The browser remembers it.
+Each week shows the kilometres you run and the total time of all training. Cross-training counts only toward the time. The **km / min** switch decides which one stands out, and shows every run in kilometres or in time. The browser remembers it.
+
+What Forma learns from your imported runs:
+
+- **Past days** of the approved plan show done, cut short, changed or missed, with the planned and actual reps, pace and kilometres. A workout done on another day of the same week counts. Cross-training is not imported, so it is never marked as missed.
+- **An easier week** is suggested when two workouts were missed or cut short in the last 7 days, when you ran less than 70% of the planned kilometres, or when two workouts were more than 3% slower than planned. It has 15% fewer easy kilometres and 20% fewer reps. Races and the last week before the A race stay.
+- **New race times** are suggested from races of the last 8 weeks, or from the middle one of at least three full threshold workouts of the last 6 weeks. Treadmill runs don’t count. The difference must be at least 1%, one update changes at most 2%, and Forma asks every 4 weeks or after a new race. Slower times need a race and the workouts to agree.
+- **Intensity** shows the running time of each week in four groups, planned next to done: easy, threshold from 85% up to 10K pace, race pace within 2% of your goal, and faster. It gives no verdict.
+- These are only suggestions. Each one opens a draft, and the approved plan stays as it is until you approve the draft.
 
 How a plan is made:
 
@@ -99,6 +114,9 @@ How a plan is made:
 - **Easy days:** 1 after threshold or a steady run, 2 after other workouts, 3 after a special block or a race. A race up to 800 m counts as a hard workout, with 2. Two before the A race, a B race and a special block, one before a C race. A B race week has 15% fewer kilometres.
 - **Workout days** are not fixed. Forma picks them by the recovery each workout needs and avoids the weekdays of the week before. Only the special block prefers a weekend. In the race specific phase, a week with a race has one other workout.
 - **Easy kilometres** follow how fresh you are. The day after a race, special block or hard workout has one run of 6 to 10 km. The day before a race has 8 km at most. The freshest days take more, as one run or a double of up to 18 km. No easy run is longer than 60 minutes, or 80 for a half marathon plan. What still doesn’t fit becomes an evening run of 5 to 8 km after threshold. **Check** names the kilometres that are left. Easy pace is estimated as 1.45 × your 10K pace.
+- **Race week** has 65% of your highest week, unless your mileage principle has another number.
+- **No repeats:** a workout is not used twice in the same size. Before the race specific phase the reps grow to the last time. In that phase they get fewer. When that would cut more than 30%, another rep length with about the same total is used. Workouts from your own lists and days you changed stay as you wrote them, and **Check** names those that repeat.
+- **Ladders** get faster as the reps get shorter: 600 m at 110%, 400 m at 112%, 300 m at 113% and 200 m at 115%.
 - **Hills** are 200 m and grow from 8 to 20 reps before the race specific phase.
 - **10K endurance** stays until the race. The race specific phase puts 4×3 km threshold, 15 km at 90% or 8×(1 km at 95% + 1 km at 85%) next to race pace.
 - **Phases:** the race specific phase has 6 weeks. The race supportive phase before it has 4 to 6, or always 6 for the 1500 m. The rest is general. A plan too short for both phases shares its weeks between them. Your principles can replace these numbers and the ones above.
@@ -122,14 +140,14 @@ The workouts come from John Davis’s [percentages for each race](https://runnin
 | client/src/features/library | Workout library, session history charts and run editor |
 | client/src/features/principles | Principles journal and rule editor |
 | client/src/features/settings | Weekly kilometres, cross-training and race times |
-| client/src/features/planner | Plan setup, calendar, day changes, paces and check list |
+| client/src/features/planner | Plan setup, calendar, day changes, paces, check list and the printed schedule |
 | client/src/features/overview | Today, activity summaries and interactive Recharts graphs |
 | client/src/shared/sync.tsx | App-wide query cache, refresh and Zagreb date change |
 | api/src/modules/intervals | Provider access, multisport aggregation and wellness history |
 | api/src/modules/workouts        | Deterministic parsing, pace resolution, totals and Intervals.icu text          |
-| api/src/modules/garmin | Read-only Garmin access, FIT decoding and import |
-| api/src/modules/activities | Imported runs, rep interpretation, variations and edits |
-| api/src/modules/planning | Coaching principles and the plan builder: paces, workouts, scheduling and checks |
+| api/src/modules/garmin | Read-only Garmin access, FIT decoding and the background import |
+| api/src/modules/activities | Imported runs, rep interpretation, variations, races, RPE and edits |
+| api/src/modules/planning | Coaching principles and the plan builder: paces, workouts, scheduling, checks and what finished runs say |
 | api                             | NestJS on loopback port 3001. Only this process reads the personal key.          |
 | packages/contracts              | Shared Zod response schemas and inferred TypeScript types                        |
 | compose.yaml                    | Optional local PostgreSQL 17 service                                             |
@@ -165,11 +183,11 @@ If the API is offline, check whether another process is using port 3001. If Inte
 - `GET /api/intervals/overview` and `GET /api/intervals/fitness` require `X-Forma-Action: refresh`. Both read from Intervals.icu without storing activities or wellness records locally.
 - `POST /api/workouts/send` requires `X-Forma-Action: send`, the reviewed input, a server-issued review token and explicit approval. Changes to the account, selected session, calendar or prescription invalidate approval. Restarting the API requires a new review.
 
-- `POST /api/garmin/check` and `POST /api/garmin/import` require `X-Forma-Action` set to `check` or `import`. Both only read from Garmin.
-- `GET /api/activities?range=recent|all` and `GET /api/activities/:id` require the refresh header. `PUT /api/activities/:id` and `POST /api/activities/intent` require `edit` and the current revision.
+- `POST /api/garmin/check` and `POST /api/garmin/import` require `X-Forma-Action` set to `check` or `import`. Both only read from Garmin. An import accepts `{"range":"recent"}` or `"year"`, starts and answers at once. `GET /api/garmin/import` returns its progress and requires the refresh header. `POST /api/garmin/import/stop` requires `import`.
+- `GET /api/activities?range=recent|all` and `GET /api/activities/:id` require the refresh header. `GET /api/activities/runs?year=2025&after=<id>` returns 50 runs and the start of the next page, and `GET /api/activities/races` returns races and possible ones. `PUT /api/activities/:id` and `POST /api/activities/intent` require `edit` and the current revision.
 - `GET /api/planning/principles` requires the refresh header. `PUT` and `DELETE /api/planning/principles/:key` require `edit`. The key is a UUID made by the client. A save needs the current revision, or 0 for a new principle.
 - `GET /api/planning/settings` requires the refresh header. `PUT` requires `edit` and the current revision, or 0 for the first save.
-- `GET /api/planning/plans` requires the refresh header and returns the draft, the approved plan and recent weekly kilometres. `POST /api/planning/plans/draft` builds a draft from the settings. `PUT /api/planning/plans/:id/days` changes a day, `POST …/:id/swap` swaps two days, `PUT …/:id/times` sets new race times and `DELETE …/:id` discards a draft. These require `edit`. `POST …/:id/approve` requires `approve`. Every change needs the current revision and returns the same response as the GET.
+- `GET /api/planning/plans` requires the refresh header and returns the draft, the approved plan and recent weekly kilometres. `POST /api/planning/plans/draft` builds a draft from the settings. `PUT /api/planning/plans/:id/days` changes a day, `POST …/:id/swap` swaps two days, `PUT …/:id/times` sets new race times `POST …/:id/ease` opens a draft with an easier week, `POST /api/planning/plans/fitness` uses or puts off suggested race times and `DELETE …/:id` discards a draft. These require `edit`. `POST …/:id/approve` requires `approve`. Every change needs the current revision and returns the same response as the GET.
 
 ### Persistence and rollback
 
@@ -179,7 +197,7 @@ The plan migration only adds the TrainingPlan and PlanDay tables. Dropping them 
 
 The principles migration only adds the CoachingPrinciple table. Dropping it loses your principles, which are stored nowhere else.
 
-The Garmin migration only adds tables. Dropping them loses your notes and other edits. The runs themselves can be imported again while they are within 90 days.
+The Garmin migration only adds tables. Dropping them loses your notes and other edits. The runs themselves can be imported again.
 
 The migration adds Athlete, PlannedSession and WorkoutDelivery. The API snapshots each prescription, retains prior revisions, and claims attempts in a short transaction. Requests to Intervals.icu run outside transactions. Creation supplies the stable Forma identifier as both `uid` and `external_id` with `upsertOnUid=true`. Updates require a matching external identifier (UID for legacy records) and remote event ID. A conflicting identifier blocks automatic reconciliation. The name lives in the prescription JSON and participates in the approval and revision checks. The calendar date uses Europe/Zagreb. An identical translated prescription on the same day is treated as a duplicate.
 

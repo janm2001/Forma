@@ -7,10 +7,13 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 import { phaseLabels } from "@/features/principles";
 import { crossText } from "@/features/settings";
 import { confirmLeave, useUnsavedWarning } from "@/shared/unsaved";
-import { approvePlan, discardDraft } from "./actions";
+import { adjustPlan, approvePlan, discardDraft } from "./actions";
 import { Calendar, Flag } from "./calendar";
 import { DayPanel } from "./day-panel";
-import { dayDate, daysBetween, isEasyDay, monday, shortDate, type Unit } from "./format";
+import { IntensityWeeks } from "./intensity";
+import { ResultKey } from "./results";
+import { Suggestions } from "./suggestions";
+import { dayDate, daysBetween, isEasyDay, monday, shortDate, type Unit, weekLoad } from "./format";
 import { Paces } from "./paces";
 import styles from "./planner.module.css";
 import { usePlanChange, usePlans } from "./queries";
@@ -145,6 +148,13 @@ function PlanView({ plan, plans, day }: { plan: Plan; plans: Plans; day: string 
   const phaseDays = inPhase(phase);
   const [first, last] = [phaseDays[0]?.localDate ?? date, phaseDays.at(-1)?.localDate ?? date];
   const weeks = new Set(phaseDays.map(({ localDate }) => monday(localDate))).size;
+  const average = weekLoad(phaseDays, weeks);
+  const isOver = settings.races.every(({ localDate }) => localDate < today);
+  const openSetup = () => {
+    if (dirty && !confirmLeave()) return;
+    show({ view: "setup" });
+    window.scrollTo(0, 0);
+  };
 
   return (
     <div className={styles.planner}>
@@ -159,62 +169,93 @@ function PlanView({ plan, plans, day }: { plan: Plan; plans: Plans; day: string 
         </div>
         <Countdown plan={plan} today={today} />
       </header>
-      {(isDraft || plans.draft) && (
-        <div className={styles.strip}>
-          <p role="status">
-            {error ? (
-              <span className={styles.warning}>{error}</span>
-            ) : isDraft ? (
-              "This is a draft. Change what you don’t like, then approve it."
+      <div className={styles.strip}>
+        <p role="status">
+          {error ? (
+            <span className={styles.warning}>{error}</span>
+          ) : isDraft ? (
+            plans.approved ? (
+              "This is a draft. Your approved plan stays active until you approve this one."
             ) : (
-              "This is your approved plan. It stays active until you approve the draft."
-            )}
-          </p>
-          {isDraft ? (
-            <>
-              {plans.approved && (
-                <button
-                  type="button"
-                  className={styles.quiet}
-                  onClick={() => show({ plan: "approved" })}
-                >
-                  See approved plan
-                </button>
-              )}
+              "This is a draft. Change what you don’t like, then approve it."
+            )
+          ) : plans.draft ? (
+            "This is your approved plan. It stays active until you approve the draft."
+          ) : (
+            "This plan is approved and final. Adjust it to change days, kilometres or races."
+          )}
+        </p>
+        <Link
+          className={styles.quiet}
+          href={{ pathname: "/planner/print", query: isDraft ? {} : { plan: "approved" } }}
+        >
+          Export PDF
+        </Link>
+        {isDraft ? (
+          <>
+            <button type="button" className={styles.quiet} onClick={openSetup}>
+              Races and kilometres
+            </button>
+            {plans.approved && (
               <button
                 type="button"
                 className={styles.quiet}
-                disabled={pending}
-                onClick={() => {
-                  if (window.confirm("Discard this draft and everything you changed in it?"))
-                    run(
-                      () => discardDraft(plan.id),
-                      () => show({}),
-                    );
-                }}
+                onClick={() => show({ plan: "approved" })}
               >
-                Discard
+                See approved plan
               </button>
-              <button
-                type="button"
-                disabled={pending || dirty}
-                onClick={() =>
+            )}
+            <button
+              type="button"
+              className={styles.quiet}
+              disabled={pending}
+              onClick={() => {
+                if (window.confirm("Discard this draft and everything you changed in it?"))
                   run(
-                    () => approvePlan(plan.id, plan.revision),
+                    () => discardDraft(plan.id),
                     () => show({}),
-                  )
-                }
-              >
-                {pending ? "Saving…" : "Approve plan ↗"}
-              </button>
-            </>
-          ) : (
-            <button type="button" onClick={() => show({})}>
-              Back to the draft
+                  );
+              }}
+            >
+              Discard
             </button>
-          )}
-        </div>
-      )}
+            <button
+              type="button"
+              disabled={pending || dirty}
+              onClick={() =>
+                run(
+                  () => approvePlan(plan.id, plan.revision),
+                  () => show({}),
+                )
+              }
+            >
+              {pending ? "Saving…" : "Approve plan ↗"}
+            </button>
+          </>
+        ) : plans.draft ? (
+          <button type="button" onClick={() => show({})}>
+            Back to the draft
+          </button>
+        ) : isOver ? (
+          <button type="button" onClick={openSetup}>
+            Build the next plan ↗
+          </button>
+        ) : (
+          <button
+            type="button"
+            disabled={pending}
+            onClick={() =>
+              run(
+                () => adjustPlan(plan.id, plan.revision),
+                () => show({ day: date }),
+              )
+            }
+          >
+            {pending ? "Opening a draft…" : "Adjust plan ↗"}
+          </button>
+        )}
+      </div>
+      <Suggestions plan={plan} plans={plans} />
       <div className={styles.bar}>
         <nav className={styles.tabs} aria-label="Phases">
           {phases.map((item) => (
@@ -229,7 +270,8 @@ function PlanView({ plan, plans, day }: { plan: Plan; plans: Plans; day: string 
           ))}
         </nav>
         <span>
-          {weeks} week{weeks === 1 ? "" : "s"}
+          {weeks} week{weeks === 1 ? "" : "s"}, on average {average.km} of running and{" "}
+          {average.time} in total
         </span>
         <fieldset className={styles.units} aria-label="Show runs in">
           {(["km", "min"] as const).map((item) => (
@@ -267,19 +309,13 @@ function PlanView({ plan, plans, day }: { plan: Plan; plans: Plans; day: string 
           onSelect={open}
         />
       </div>
+      {plan.results.some((result) => phaseDays.some((item) => item.localDate === result.localDate)) && (
+        <ResultKey />
+      )}
       <Checks plan={plan} onSelect={open} />
-      <Paces plan={plan} />
+      <IntensityWeeks plan={plan} />
+      <Paces plan={plan} fitness={plans.fitness} />
       <div className={styles.foot}>
-        <button
-          type="button"
-          onClick={() => {
-            if (dirty && !confirmLeave()) return;
-            show({ view: "setup" });
-            window.scrollTo(0, 0);
-          }}
-        >
-          Change races or kilometres ↗
-        </button>
         <p>
           {settings.currentWeekKm} km a week now, {settings.highestWeekKm} km at most
           {settings.crossTraining.daysPerWeek > 0 && `, ${crossText(settings.crossTraining)}`}.

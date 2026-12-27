@@ -1,6 +1,10 @@
+import { importRequestSchema } from "@forma/contracts";
 import {
+  BadRequestException,
+  Body,
   Controller,
   ForbiddenException,
+  Get,
   Header,
   Headers,
   HttpCode,
@@ -28,8 +32,29 @@ export class GarminController {
   @Post("import")
   @HttpCode(200)
   @Header("Cache-Control", "no-store")
-  import(@Headers("x-forma-action") action: string | undefined) {
+  import(@Body() body: unknown, @Headers("x-forma-action") action: string | undefined) {
     if (action !== "import") throw new ForbiddenException();
-    return this.importer.import();
+    const input = importRequestSchema.safeParse(body);
+    if (!input.success)
+      throw new BadRequestException({
+        code: "invalidImport",
+        message: "Choose which runs to import.",
+      });
+    return this.importer.start(input.data.range);
+  }
+
+  @Get("import")
+  @Header("Cache-Control", "no-store")
+  status(@Headers("x-forma-action") action: string | undefined) {
+    if (action !== "refresh") throw new ForbiddenException();
+    return this.importer.status;
+  }
+
+  @Post("import/stop")
+  @HttpCode(200)
+  @Header("Cache-Control", "no-store")
+  stop(@Headers("x-forma-action") action: string | undefined) {
+    if (action !== "stop") throw new ForbiddenException();
+    return this.importer.stop();
   }
 }

@@ -52,7 +52,7 @@ export function headline({ kind, title }: Pick<PlanDay, "kind" | "title">) {
 export type Unit = "km" | "min";
 type Amount = Pick<PlanDay, "distanceM" | "durationS">;
 /** 45 min, or 1 h 23 from an hour on. */
-function minutes(seconds: number) {
+export function minutes(seconds: number) {
   const total = Math.round(seconds / 60);
   if (total <= 60) return `${total} min`;
   return `${Math.floor(total / 60)} h ${String(total % 60).padStart(2, "0")}`;
@@ -62,9 +62,30 @@ export function amount(runs: Amount[], unit: Unit, digits = 1) {
   const sum = (key: keyof Amount) => runs.reduce((total, run) => total + run[key], 0);
   return unit === "km" ? kilometres(sum("distanceM"), digits) : minutes(sum("durationS"));
 }
+/** Running and all training of some days. Cross-training takes time but adds no kilometres. */
+export function weekLoad(days: PlanDay[], weeks = 1) {
+  const sum = (list: PlanDay[], key: keyof Amount) =>
+    list.reduce((total, day) => total + day[key], 0) / weeks;
+  const crossS = sum(
+    days.filter(({ kind }) => kind === "cross"),
+    "durationS",
+  );
+  return {
+    km: kilometres(sum(days, "distanceM"), 0),
+    time: minutes(sum(days, "durationS")),
+    cross: crossS ? minutes(crossS) : null,
+  };
+}
 /** Two runs next to each other, such as 8 + 10 km. */
 const both = (runs: Amount[], unit: Unit) =>
   runs.map((run) => amount([run], unit).replace(/ (km|min)$/, "")).join(" + ");
+
+/** The kilometres when both easy runs of a day become one, without making it too long. */
+export function oneRunKm([first, second]: PlanDay[], plan: Plan) {
+  if (first?.kind !== "easy" || !second) return null;
+  const [a, b] = [first.distanceM / 1000, second.distanceM / 1000];
+  return Math.round(Math.min(a + b, Math.max(plan.longestEasyKm[first.phase], a, b)));
+}
 
 /** What a whole day is called. An easy day can have two runs, and threshold an evening run. */
 export function dayTitle([first, second]: PlanDay[], unit: Unit = "km"): string {
@@ -116,9 +137,12 @@ export function calendarLabel(
   }
   const { main, effort: name } = headline(day);
   const effort = second ? `${name} + ${amount([second], unit)}` : name;
-  // 3-2-2-1 km and 2×(400, 300, 200 m) are too long for a phone.
-  const short = main.replace(/(\d-\d) km$/, "$1").replace(/(\d+)×\(.+\)/, "$1 ladders");
-  const [, reps, ending] = /^(\d+×\d+) (m)$/.exec(short) ?? [];
+  // 3-2-2-1 km, 2×(400, 300, 200 m) and 2×(6×500 m) are too long for a phone.
+  const short = main
+    .replace(/(\d-\d) km$/, "$1")
+    .replace(/(\d+)×\([^)]*,.*\)/, "$1 ladders")
+    .replace(/(\d+×)\((\d+×\d+ m)\)/, "$1$2");
+  const [, reps, ending] = /^((?:\d+×)+\d+) (m)$/.exec(short) ?? [];
   return { main: reps ?? short, ending, effort };
 }
 

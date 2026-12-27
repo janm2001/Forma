@@ -13,6 +13,8 @@ export interface Workout {
   side?: Side;
   // The afternoon of a special block.
   afternoon?: string;
+  // Written by the athlete in a list, so it stays exactly like that.
+  own?: boolean;
 }
 /** Filled with the next step toward the race. */
 export const racePaceStep: Workout = { kind: "workout", training: "racePace", text: "" };
@@ -33,18 +35,22 @@ const canova =
 export const withWarmUp = (text: string, warmUpKm = 3) =>
   /\b(wu|warm)/i.test(text) ? text : `${warmUpKm}km WU, ${text}, 2km CD`;
 
+/** Threshold reps with the usual jog for their length. */
+export function thresholdReps(reps: number, repM: number) {
+  const rest = repM >= 3000 ? 90 : repM >= 2000 ? 75 : repM >= 1000 ? 60 : repM > 500 ? 45 : 30;
+  const length = repM >= 2000 || repM === 1000 ? `${repM / 1000}km` : `${repM}m`;
+  return `${reps}x${length} @threshold ${rest}s jog`;
+}
 /** Controlled threshold with a given rep length, close to a total distance. */
 export function threshold(repM: number, totalKm: number): Workout {
   // More than 20 short reps add time on the track, not training.
   const total = (repM <= 400 ? Math.min(totalKm, 8) : totalKm) * 1000;
   const reps = Math.max(2, Math.floor(total / repM + 0.01));
   if (repM === 3000 && reps < 3) return threshold(2000, totalKm);
-  const rest = repM >= 3000 ? 90 : repM >= 2000 ? 75 : repM >= 1000 ? 60 : 30;
-  const length = repM >= 1000 ? `${repM / 1000}km` : `${repM}m`;
   return {
     kind: "threshold",
     training: "threshold",
-    text: `${reps}x${length} @threshold ${rest}s jog`,
+    text: thresholdReps(reps, repM),
   };
 }
 const steady = (km: number, pace: string, link = davisEvents): Workout => ({
@@ -96,6 +102,7 @@ export const listed = (text: string, training: Training): Workout => ({
       : "workout",
   training,
   text,
+  own: true,
 });
 /** What the workout is called in the plan. */
 export const titled = ({ title, training }: Workout, name: string) =>
@@ -106,6 +113,12 @@ export const fartlek: Workout = {
   text: "10x2min @5k pace on 1min off",
   link: davis10k,
 };
+/** The same 20 minutes in other parts, for plans with many fartleks. */
+export const fartleks: Workout[] = [
+  { ...fartlek, title: "Fartlek 7×3 min", text: "7x3min @5k pace on 90s off", link: undefined },
+  { ...fartlek, title: "Fartlek 20×1 min", text: "20x1min @3k pace on 1min off", link: undefined },
+  { ...fartlek, title: "Fartlek 5×4 min", text: "5x4min @5k pace on 2min off", link: undefined },
+];
 const tuneUp = (text: string): Workout => ({
   kind: "tuneUp",
   title: "Tune-up",
@@ -125,13 +138,15 @@ const longReps = (repM: number, totalKm: number): Workout => ({
   ...threshold(repM, totalKm),
   training: "longFastRun",
 });
-const ladder = (reps: [number, number][], pace: string) =>
+/** John Davis runs ladders at 110–115%. The shorter the rep, the faster: 600 m at 110%, 200 m at 115%. */
+const ladderPercent = (metres: number) =>
+  Math.min(115, Math.max(110, Math.floor(110 + (600 - metres) / 80)));
+const ladder = (reps: [number, number][], base: "10k" | "goal") =>
   reps
-    .map(([metres, restS], i) =>
-      i === reps.length - 1
-        ? `1x${metres}m ${pace}`
-        : `1x${metres}m ${pace} ${restS}s jog after last`,
-    )
+    .map(([metres, restS], i) => {
+      const rep = `1x${metres}m @${ladderPercent(metres)}% ${base}`;
+      return i === reps.length - 1 ? rep : `${rep} ${restS}s jog after last`;
+    })
     .join(", ");
 const pyramid = (sets: number) =>
   Array.from({ length: sets }, () => [4, 3, 2, 1])
@@ -155,10 +170,17 @@ const davisPlus10k = speed(
       [300, 150],
       [200, 0],
     ],
-    "@110% 10k",
+    "10k",
   )}`,
   davis10k,
   "2 km + 2×(600, 400, 300, 200 m)",
+);
+
+/** The last rep of a set has the long recovery. */
+const sets5k = speed(
+  "5x500m @105% 10k 60s jog after last, 1x500m @105% 10k 4min jog after last, 6x500m @105% 10k 60s jog",
+  davis10k,
+  "2×(6×500 m) at 105%",
 );
 
 export interface Program {
@@ -334,7 +356,7 @@ export const programs: Record<PlannedRace, Program> = {
         speed("10x500m @110% 10k 2min jog"),
       ],
       [longReps(3000, 15), T(400, 8), hills(20)],
-      [steady(14, "@90% 10k", davis10k), T(1000, 12), davisPlus10k],
+      [steady(14, "@90% 10k", davis10k), T(1000, 12), sets5k],
       [T(3000, 12), T(1000, 10), hills(18)],
       [steady(16, "@85% 10k", davis10k), T(2000, 10), speed("8x500m @110% 10k 2min jog")],
     ],
@@ -367,7 +389,7 @@ export const programs: Record<PlannedRace, Program> = {
             [300, 120],
             [200, 0],
           ],
-          "@110% 10k",
+          "10k",
         ),
         davis10k,
       ),
@@ -380,7 +402,7 @@ export const programs: Record<PlannedRace, Program> = {
             [300, 90],
             [200, 0],
           ],
-          "@110% goal",
+          "goal",
         )}`,
         davis10k,
       ),

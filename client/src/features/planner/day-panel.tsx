@@ -11,12 +11,14 @@ import {
   dayTitle,
   headline,
   lengthText,
+  oneRunKm,
   openInWorkouts,
   stepsOf,
   type Unit,
 } from "./format";
 import styles from "./planner.module.css";
 import { usePlanChange } from "./queries";
+import { Result } from "./results";
 
 const eveningKm = 8;
 
@@ -122,9 +124,13 @@ export function DayPanel({
   const isBlock = kind === "block";
   const isEasy = kind === "easy";
   const isCross = kind === "cross";
-  const canChange = kind !== "race" && localDate >= today;
+  const isDraft = plan.state === "DRAFT";
+  // An approved plan is final. Adjust plan opens a draft of it.
+  const canChange = isDraft && kind !== "race" && localDate >= today;
+  const result = plan.results.find((item) => item.localDate === localDate);
+  const oneKm = oneRunKm(parts, plan);
   const edited = parts.some((part) => part.edited);
-  const status = edited ? "Changed by you" : plan.state === "DRAFT" ? "Draft" : "Planned";
+  const status = edited ? "Changed by you" : isDraft ? "Draft" : "Planned";
   const size = amount(parts, unit);
   const nameOf = ({ part }: PlanDay) => (part === 2 ? "Evening" : isEasy ? "Morning" : undefined);
   const close = () => {
@@ -140,6 +146,33 @@ export function DayPanel({
         kind: text ? "easy" : "rest",
         text,
       }),
+    );
+  const makeOne = (km: number) => {
+    // Strides after the morning run stay.
+    const text = day.text.replace(/\d+(\.\d+)?\s*km(?=\s+easy)/i, `${km}km`);
+    change.run(() =>
+      editDay(plan.id, {
+        revision: change.revisionOf(plan),
+        localDate,
+        part: 1,
+        kind: "easy",
+        text: text === day.text ? `${km}km easy` : text,
+        onlyRun: true,
+      }),
+    );
+  };
+  // Sending today's workout works from the approved plan too.
+  const openToday =
+    localDate === today &&
+    !isBlock &&
+    parts.map(
+      (part) =>
+        part.resolvedText &&
+        part.kind !== "cross" && (
+          <Link key={part.part} href={openInWorkouts(part)}>
+            Open {second && `${part.title} `}in Create workout ↗
+          </Link>
+        ),
     );
   return (
     <section className={styles.panel} aria-label={dayDate(localDate)}>
@@ -160,12 +193,15 @@ export function DayPanel({
           </p>
         )
       )}
+      {result && <Result result={result} parts={parts} />}
+      {!canChange && openToday && <div className={styles.links}>{openToday}</div>}
       {canChange && !form && (
         <div className={styles.steps}>
           {!isBlock &&
             parts.map((part) => (
               <QuickSteps
-                key={part.part}
+                // One run starts over with the kilometres of both.
+                key={`${part.part}${second ? "" : " only"}`}
                 plan={plan}
                 part={part}
                 name={second && nameOf(part)}
@@ -179,17 +215,7 @@ export function DayPanel({
             </p>
           )}
           <div className={styles.links}>
-            {localDate === today &&
-              !isBlock &&
-              parts.map(
-                (part) =>
-                  part.resolvedText &&
-                  part.kind !== "cross" && (
-                    <Link key={part.part} href={openInWorkouts(part)}>
-                      Open {second && `${part.title} `}in Create workout ↗
-                    </Link>
-                  ),
-              )}
+            {openToday}
             {!isBlock && (
               <button type="button" onClick={() => setForm({ edit: 1 })}>
                 Change workout
@@ -203,9 +229,15 @@ export function DayPanel({
                 type="button"
                 className={styles.quiet}
                 disabled={change.pending}
-                onClick={() => setEvening(second ? "" : `${eveningKm}km easy`)}
+                onClick={() =>
+                  oneKm ? makeOne(oneKm) : setEvening(second ? "" : `${eveningKm}km easy`)
+                }
               >
-                {second ? "Remove evening run" : "Add evening run"}
+                {oneKm
+                  ? `Make it one ${oneKm} km run`
+                  : second
+                    ? "Remove evening run"
+                    : "Add evening run"}
               </button>
             )}
           </div>
@@ -226,7 +258,14 @@ export function DayPanel({
       )}
       {parts.map((part) =>
         typeof form === "object" && form?.edit === part.part ? (
-          <EditForm key={part.part} plan={plan} day={part} onDirty={onDirty} onClose={close} />
+          <EditForm
+            key={part.part}
+            plan={plan}
+            day={part}
+            evening={isBlock ? undefined : second}
+            onDirty={onDirty}
+            onClose={close}
+          />
         ) : (
           (part.steps.length > 1 || part.steps[0]?.role === "repeat") && (
             <div key={part.part} className={styles.workout}>

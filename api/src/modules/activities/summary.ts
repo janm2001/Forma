@@ -1,18 +1,18 @@
 import {
   type ActivitySummary,
   type Intent,
+  intentSchema,
   type Length,
   type Segment,
+  surfaceSchema,
   type Variation,
   type WorkSet,
-  intentSchema,
-  surfaceSchema,
   workSetSchema,
 } from "@forma/contracts";
 import { z } from "zod";
 import type { Prisma } from "../../generated/prisma/client";
 import { groupKey, groupLabel, lengthLabel } from "./groups";
-import { coverage, isStride, type SourceLap } from "./interpret";
+import { coverage, type Interval, isStride, type SourceLap } from "./interpret";
 import { realDistances } from "./treadmill";
 
 export const include = {
@@ -78,6 +78,14 @@ function variationKey(intent: Intent | null, set: WorkSet) {
   });
   return ["review", set.count, ...parts].join("_");
 }
+/** The workout a run belongs to. It needs no laps. */
+export function variationOf(row: { sets: unknown; intent: string | null }) {
+  const sets = z.array(workSetSchema).parse(row.sets);
+  const main = sets[mainIndex(sets)];
+  return main ? variationKey(intentSchema.nullable().parse(row.intent), main) : null;
+}
+/** The set with the most work. */
+export const mainOf = (sets: WorkSet[]) => sets[mainIndex(sets)];
 function strideCount(laps: SourceLap[]) {
   const count = laps.filter(isStride).length;
   return count >= 3 ? count : 0;
@@ -86,13 +94,37 @@ function strideCount(laps: SourceLap[]) {
 function mainIndex(sets: WorkSet[]) {
   return sets.reduce((best, set, i) => (volume(set) > volume(sets[best] ?? set) ? i : best), 0);
 }
+type Recorded = Pick<Row, "sets" | "surface" | "notes" | "distanceM" | "timerS"> & {
+  laps: SourceLap[];
+  intervals: Interval[];
+};
 /** The run with its real treadmill distances. Every other run stays as it was recorded. */
-function corrected(row: Row) {
+function corrected(row: Recorded) {
   const main = mainIndex(z.array(workSetSchema).parse(row.sets)) + 1;
   const reps = row.intervals.filter(({ role, setIndex }) => role === "work" && setIndex === main);
   return realDistances(row, (lap) =>
     reps.some(({ firstLap, lastLap }) => lap >= firstLap && lap <= lastLap),
   );
+}
+
+// 4:00/km, the athlete's own limit.
+const slowestRepSPerKm = 240;
+/**
+ * Reps slower than the athlete trains were run with a slower group. The middle rep decides, because
+ * a cool-down that was recorded as a rep can spoil an average.
+ */
+export function hasSlowReps(row: Recorded) {
+  const { laps, treadmill } = corrected(row);
+  // Without a correction the pace on a treadmill is only a guess.
+  if (row.surface === "treadmill" && !treadmill) return false;
+  const main = mainIndex(z.array(workSetSchema).parse(row.sets)) + 1;
+  const paces = row.intervals
+    .filter(({ role, setIndex }) => role === "work" && setIndex === main)
+    .flatMap(
+      ({ firstLap, lastLap }) => measureWork([laps.slice(firstLap, lastLap + 1)]).paceSPerKm ?? [],
+    )
+    .sort((a, b) => a - b);
+  return (paces[Math.floor((paces.length - 1) / 2)] ?? 0) > slowestRepSPerKm;
 }
 
 /** Reps, recoveries and easy running in order, without Auto Lap splits. */
@@ -131,6 +163,8 @@ export function summarize(row: Row): ActivitySummary {
   const { laps: real, distanceM, treadmill } = corrected(row);
   const mainSet = sets[main];
   const intent = intentSchema.nullable().parse(row.intent);
+  // A type the athlete chose always decides.
+  const leftOut = intent === "group" || (!intent && hasSlowReps(row));
   return {
     id: row.id,
     revision: row.revision,
@@ -147,7 +181,8 @@ export function summarize(row: Row): ActivitySummary {
     summaryOnly: row.detailState === "SUMMARY",
     treadmill,
     strides: sets.length ? 0 : strideCount(row.laps),
-    variationKey: mainSet ? variationKey(intent, mainSet) : null,
+    leftOut,
+    variationKey: mainSet && !leftOut ? variationKey(intent, mainSet) : null,
     sets: sets.map((set, i) => {
       const intervals = row.intervals.filter(
         (interval) => interval.role === "work" && interval.setIndex === i + 1,
