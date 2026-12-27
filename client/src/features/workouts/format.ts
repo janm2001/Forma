@@ -1,4 +1,4 @@
-import type { Duration, Target, WorkoutPreview } from "@forma/contracts";
+import type { Duration, Target, WorkoutPreview, WorkoutStep } from "@forma/contracts";
 
 export function formatPace(seconds: number) {
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
@@ -35,6 +35,13 @@ export function measure(length: Duration | WorkoutPreview["totals"]["work"]) {
     items.push(length.durationS % 60 ? `${length.durationS} s` : `${length.durationS / 60} min`);
   }
   return items.join(" + ") || "—";
+}
+
+type Recovery = NonNullable<Extract<WorkoutStep, { role: "repeat" }>["recovery"]>;
+/** The length of a recovery, such as 90 s jog. A float also has a pace. */
+export function describeRecovery({ duration, kind, paceSPerKm }: Recovery) {
+  const pace = paceSPerKm ? ` at ${formatPace(paceSPerKm)}/km` : "";
+  return `${measure(duration)}${kind === "jog" || kind === "float" ? ` ${kind}` : ""}${pace}`;
 }
 
 export function describeTarget(target: Target) {

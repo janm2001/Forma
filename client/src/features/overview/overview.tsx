@@ -3,6 +3,7 @@
 import type { Period } from "@forma/contracts";
 import Link from "next/link";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { plannedToday, usePlans } from "@/features/planner";
 import { SyncIndicator, useSync } from "@/shared/sync";
 import { ActivityLink, ActivityLog, type PeriodKey } from "./activity-log";
 import { Today, Week } from "./agenda";
@@ -150,6 +151,10 @@ function SyncNotice({
 
 export function Overview({ period, sport }: { period?: PeriodKey; sport?: string }) {
   const { date, today, overview, fitness } = useSync();
+  const plans = usePlans();
+  // A workout from the plan leaves this list once it is sent.
+  const sent = today.data?.sessions?.map(({ workout }) => workout.rawText) ?? [];
+  const planned = plans.data?.localDate === date ? plannedToday(plans.data) : [];
   const data = overview.data;
   const weekday =
     date && new Date(date).toLocaleDateString("en-GB", { timeZone: "UTC", weekday: "long" });
@@ -219,6 +224,7 @@ export function Overview({ period, sport }: { period?: PeriodKey; sport?: string
               <SyncNotice query={today} />
               <Today
                 plans={today.data?.workouts}
+                planned={planned.filter(({ resolvedText }) => !sent.includes(resolvedText))}
                 completed={data?.week.activities.filter((item) => item.startLocal.startsWith(date))}
               />
             </div>

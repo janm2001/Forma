@@ -98,9 +98,11 @@ function PaceField({
 export function WorkoutEditor({
   sessionId,
   initialText,
+  initialName,
 }: {
   sessionId?: string;
   initialText?: string;
+  initialName?: string;
 }) {
   const { today } = useSync();
   // Only initialize from the requested saved session once. Refetches must never reset edits.
@@ -118,7 +120,7 @@ export function WorkoutEditor({
             : "This session is unavailable for today.")}
       </p>
     );
-  return <Editor initial={initial} initialText={initialText} />;
+  return <Editor initial={initial} initialText={initialText} initialName={initialName} />;
 }
 
 function savedPaces(run: SavedRun) {
@@ -126,11 +128,19 @@ function savedPaces(run: SavedRun) {
     Object.entries(run.workout.pacesSPerKm ?? {}).map(([key, value]) => [key, formatPace(value)]),
   );
 }
-function Editor({ initial, initialText }: { initial?: SavedRun; initialText?: string }) {
+function Editor({
+  initial,
+  initialText,
+  initialName,
+}: {
+  initial?: SavedRun;
+  initialText?: string;
+  initialName?: string;
+}) {
   const [rawText, setRawText] = useState<string>(
     initial?.workout.rawText ?? (initialText || examples[0]),
   );
-  const [customName, setCustomName] = useState<string | undefined>(initial?.name);
+  const [customName, setCustomName] = useState<string | undefined>(initial?.name ?? initialName);
   const [fixedDrafts, setFixedDrafts] = useState<Record<string, string>>({});
   function setText(text: string) {
     setRawText(text);

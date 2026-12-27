@@ -4,6 +4,7 @@ import {
   type Principle,
   type PrincipleRule,
   type PrincipleSource,
+  type RecoveryDays,
   phaseSchema,
   type Training,
 } from "@forma/contracts";
@@ -36,6 +37,7 @@ const trainingLabels: Record<Training, string> = {
   racePace: "Race pace",
   longFastRun: "Long fast run",
   longRun: "Easy long run",
+  specialBlock: "Special block",
   strides: "Strides",
 };
 /** Everything a principle can decide. Training types share one kind of rule. */
@@ -43,15 +45,38 @@ export type Subject = Training | Exclude<PrincipleRule["affects"], "training">;
 export const subjectLabels: Record<Subject, string> = {
   ...trainingLabels,
   mileage: "Weekly mileage",
-  easyDays: "Easy days between workouts",
+  workoutsPerWeek: "Workouts a week",
+  recovery: "Easy days after each workout",
+  easyDays: "Easy days between all workouts",
+  easyRun: "Longest easy run",
   phaseWeeks: "Length of each phase",
   workouts: "Workouts to use",
 };
+/** Kinds of training that can have their own list of workouts. */
+export const listLabels = {
+  racePace: trainingLabels.racePace,
+  threshold: trainingLabels.threshold,
+  longFastRun: trainingLabels.longFastRun,
+  hills: trainingLabels.hills,
+  speed: trainingLabels.speed,
+} satisfies Partial<Record<Training, string>>;
+export const recoveryLabels: Record<keyof RecoveryDays, string> = {
+  threshold: "After threshold",
+  steady: "After a steady run",
+  workout: "After other workouts",
+  block: "After a special block",
+  race: "After a race",
+};
 export const subjectHints: Partial<Record<Subject, string>> = {
+  specialBlock: "A plan has at most one. “Include” chooses the phase for it.",
+  workoutsPerWeek: "The fewest and the most in a normal week. A race counts as one.",
+  recovery: "The fewest easy days after each one, in every phase.",
   mileage: "Percent of your highest weekly mileage, from the first to the last week of the phase.",
   easyDays: "The fewest easy days between two workouts.",
+  easyRun: "Minutes for one easy run. A long run can be longer. Other kilometres become a second run.",
   phaseWeeks: "Weeks in each phase.",
-  workouts: "One workout per line, like in Create workout. Example: 5x2km @10k pace 3min jog",
+  workouts:
+    "One workout per line, from the first to the last. Examples: 5x2km @10k pace 3min jog, 7x1km @95% 10k pace 1km float @80% 10k pace",
 };
 
 export function subjectOf(rule: PrincipleRule): Subject {
@@ -69,11 +94,19 @@ export function blankRule(subject: Subject): PrincipleRule {
         affects: subject,
         phases: all(() => ({ startPercent: null, endPercent: null })),
       };
+    case "workoutsPerWeek":
+      return { affects: subject, phases: all(() => ({ least: null, most: null })) };
+    case "recovery":
+      return {
+        affects: subject,
+        easyDays: { threshold: null, steady: null, workout: null, block: null, race: null },
+      };
     case "easyDays":
+    case "easyRun":
     case "phaseWeeks":
       return { affects: subject, phases: all(() => null) };
     case "workouts":
-      return { affects: subject, phases: all(() => "") };
+      return { affects: subject, training: "racePace", phases: all(() => "") };
     default:
       return { affects: "training", training: subject, phases: all(() => null) };
   }

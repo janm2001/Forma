@@ -1,9 +1,18 @@
-import type { Phase, Presence, PrincipleRule, RuleFor } from "@forma/contracts";
+import type {
+  Phase,
+  Presence,
+  PrincipleRule,
+  RecoveryDays,
+  RuleFor,
+  Training,
+} from "@forma/contracts";
 import { NumberField } from "./fields";
 import {
   blankRule,
+  listLabels,
   phaseLabels,
   phases,
+  recoveryLabels,
   type Subject,
   subjectHints,
   subjectLabels,
@@ -21,12 +30,18 @@ const presence: { label: string; value: Presence }[] = [
   })),
 ];
 
+const numbers = {
+  easyDays: { suffix: "days", min: 0, max: 7 },
+  easyRun: { suffix: "min", min: 20, max: 180 },
+  phaseWeeks: { suffix: "weeks", min: 0, max: 30 },
+};
+
 function Cell({
   rule,
   phase,
   onChange,
 }: {
-  rule: PrincipleRule;
+  rule: Exclude<PrincipleRule, RuleFor<"recovery">>;
   phase: Phase;
   onChange: (rule: PrincipleRule) => void;
 }) {
@@ -77,6 +92,30 @@ function Cell({
         </span>
       );
     }
+    case "workoutsPerWeek": {
+      const value = rule.phases[phase];
+      const set = (change: Partial<typeof value>) =>
+        onChange({ ...rule, phases: { ...rule.phases, [phase]: { ...value, ...change } } });
+      return (
+        <span className={styles.ramp}>
+          <NumberField
+            label={`${name}, at least`}
+            min={0}
+            max={7}
+            value={value.least}
+            onChange={(least) => set({ least })}
+          />
+          <span aria-hidden="true">to</span>
+          <NumberField
+            label={`${name}, at most`}
+            min={0}
+            max={7}
+            value={value.most}
+            onChange={(most) => set({ most })}
+          />
+        </span>
+      );
+    }
     case "workouts":
       return (
         <textarea
@@ -90,18 +129,47 @@ function Cell({
           }
         />
       );
-    default:
+    default: {
+      const { suffix, min, max } = numbers[rule.affects];
       return (
         <NumberField
           label={name}
-          suffix={rule.affects === "easyDays" ? "days" : "weeks"}
-          min={0}
-          max={rule.affects === "easyDays" ? 7 : 30}
+          suffix={suffix}
+          min={min}
+          max={max}
           value={rule.phases[phase]}
           onChange={(value) => onChange({ ...rule, phases: { ...rule.phases, [phase]: value } })}
         />
       );
+    }
   }
+}
+
+/** The same in every phase, so it has one field per kind of workout. */
+function RecoveryFields({
+  rule,
+  onChange,
+}: {
+  rule: RuleFor<"recovery">;
+  onChange: (rule: PrincipleRule) => void;
+}) {
+  return (
+    <div className={styles.recovery}>
+      {(Object.keys(recoveryLabels) as (keyof RecoveryDays)[]).map((key) => (
+        <div key={key}>
+          <p aria-hidden="true">{recoveryLabels[key]}</p>
+          <NumberField
+            label={recoveryLabels[key]}
+            suffix="days"
+            min={0}
+            max={7}
+            value={rule.easyDays[key]}
+            onChange={(days) => onChange({ ...rule, easyDays: { ...rule.easyDays, [key]: days } })}
+          />
+        </div>
+      ))}
+    </div>
+  );
 }
 
 export function RuleEditor({
@@ -140,15 +208,40 @@ export function RuleEditor({
       </label>
       {rule && subject && (
         <>
-          {/* A different kind of rule starts with fresh fields. */}
-          <div className={styles.phases} data-wide={rule.affects === "workouts"} key={rule.affects}>
-            {phases.map((phase) => (
-              <div key={phase}>
-                <p aria-hidden="true">{phaseLabels[phase]}</p>
-                <Cell rule={rule} phase={phase} onChange={onChange} />
-              </div>
-            ))}
-          </div>
+          {rule.affects === "workouts" && (
+            <label className={styles.subject}>
+              <span className={styles.mono}>Workouts for</span>
+              <select
+                value={rule.training}
+                onChange={(event) =>
+                  onChange({ ...rule, training: event.target.value as Training })
+                }
+              >
+                {Object.entries(listLabels).map(([key, label]) => (
+                  <option key={key} value={key}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          {rule.affects === "recovery" ? (
+            <RecoveryFields rule={rule} onChange={onChange} />
+          ) : (
+            // A different kind of rule starts with fresh fields.
+            <div
+              className={styles.phases}
+              data-wide={rule.affects === "workouts"}
+              key={rule.affects}
+            >
+              {phases.map((phase) => (
+                <div key={phase}>
+                  <p aria-hidden="true">{phaseLabels[phase]}</p>
+                  <Cell rule={rule} phase={phase} onChange={onChange} />
+                </div>
+              ))}
+            </div>
+          )}
           {subjectHints[subject] && <p className={styles.hint}>{subjectHints[subject]}</p>}
         </>
       )}

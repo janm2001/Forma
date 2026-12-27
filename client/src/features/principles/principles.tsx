@@ -5,35 +5,13 @@ import { useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { confirmLeave, useUnsavedWarning } from "@/shared/unsaved";
 import { sourceLabels, state } from "./format";
 import { PrincipleForm } from "./principle-form";
 import styles from "./principles.module.css";
 import { useJournal } from "./queries";
 
 const link = (key: string) => `/principles?item=${key}`;
-const leave = () => window.confirm("Leave without saving your changes?");
-
-/** Asks before a reload or a link discards unsaved text. */
-function useUnsavedWarning(dirty: boolean, onLeave: () => void) {
-  useEffect(() => {
-    if (!dirty) return;
-    const unload = (event: BeforeUnloadEvent) => event.preventDefault();
-    function click(event: MouseEvent) {
-      const anchor = (event.target as Element).closest?.<HTMLAnchorElement>("a[href]");
-      if (!anchor || anchor.target === "_blank") return;
-      if (event.metaKey || event.ctrlKey || event.shiftKey || event.button) return;
-      if (leave()) return onLeave();
-      event.preventDefault();
-      event.stopPropagation();
-    }
-    window.addEventListener("beforeunload", unload);
-    window.addEventListener("click", click, true);
-    return () => {
-      window.removeEventListener("beforeunload", unload);
-      window.removeEventListener("click", click, true);
-    };
-  }, [dirty, onLeave]);
-}
 
 const blank = (key: string): JournalEntry => ({
   key,
@@ -56,6 +34,7 @@ export function Principles({ item }: { item?: string }) {
   const [reloads, setReloads] = useState(0);
   const [search, setSearch] = useState("");
   const [draftKey, setDraftKey] = useState("");
+  const [open, setOpen] = useState<Partial<Record<PrincipleSource, boolean>>>({});
   // Browsers create the key so that a repeated save cannot add the principle twice.
   useEffect(() => {
     setDirty(false);
@@ -65,6 +44,11 @@ export function Principles({ item }: { item?: string }) {
   useUnsavedWarning(dirty, discard);
 
   const journal = query.data;
+  // A link to a principle opens its group, so the athlete can see where it is.
+  const linked = journal?.find(({ key }) => key === item)?.source;
+  useEffect(() => {
+    if (item && linked) setOpen((groups) => ({ ...groups, [linked]: true }));
+  }, [item, linked]);
   if (!journal)
     return (
       <p role="status" className={styles.empty}>
@@ -113,21 +97,41 @@ export function Principles({ item }: { item?: string }) {
         </Link>
         {sections.map(({ source, items }) => {
           const found = items.filter(matches);
+          // A search shows every match, whether its group is open or not.
+          const shown = Boolean(words) || Boolean(open[source]);
           return (
             found.length > 0 && (
               <section key={source}>
-                <h2 className={styles.mono}>{sourceLabels[source]}</h2>
-                {found.map((entry) => (
-                  <Link
-                    key={entry.key}
-                    href={link(entry.key)}
-                    scroll={false}
-                    aria-current={entry.key === current ? "true" : undefined}
-                  >
-                    {entry.title}
-                    <small data-on={entry.active}>{state(entry)}</small>
-                  </Link>
-                ))}
+                <h2 className={styles.mono}>
+                  {words ? (
+                    <span className={styles.found}>{sourceLabels[source]}</span>
+                  ) : (
+                    <button
+                      type="button"
+                      className={styles.group}
+                      aria-expanded={shown}
+                      data-current={!shown && items.some(({ key }) => key === current)}
+                      onClick={() =>
+                        setOpen((groups) => ({ ...groups, [source]: !groups[source] }))
+                      }
+                    >
+                      {sourceLabels[source]}
+                      <small>{items.length}</small>
+                    </button>
+                  )}
+                </h2>
+                {shown &&
+                  found.map((entry) => (
+                    <Link
+                      key={entry.key}
+                      href={link(entry.key)}
+                      scroll={false}
+                      aria-current={entry.key === current ? "true" : undefined}
+                    >
+                      {entry.title}
+                      <small data-on={entry.active}>{state(entry)}</small>
+                    </Link>
+                  ))}
               </section>
             )
           );
@@ -139,7 +143,7 @@ export function Principles({ item }: { item?: string }) {
         <select
           value={current}
           onChange={(event) => {
-            if (dirty && !leave()) return;
+            if (dirty && !confirmLeave()) return;
             setDirty(false);
             router.push(link(event.target.value), { scroll: false });
           }}

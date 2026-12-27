@@ -88,19 +88,26 @@ function parseStep(
   const on = /^on(?:\s*\/\s*|\s+)/i.exec(rest);
   if (on) rest = rest.slice(on[0].length);
   const recovery =
-    /^(?:['‘’@]\s*)?(\d+(?:\.\d+)?)\s*(min|km|m|s)\s*(jog|recovery|r|off)(\s+after\s+(?:the\s+)?last)?$/i.exec(
+    /^(?:['‘’@]\s*)?(\d+(?:\.\d+)?)\s*(min|km|m|s)\s*(jog|recovery|r|off|float(?:\s*@\s*([1-9]\d?):([0-5]\d)\s*\/km)?)(\s+after\s+(?:the\s+)?last)?$/i.exec(
       rest,
     );
   if (!recovery?.[1] || !recovery[3] || !!on !== /^off$/i.test(recovery[3]))
     return { unknownAt: text.length - rest.length };
   const gap = duration(recovery[1], recovery[2]);
-  if (!gap || (count === 1 && !recovery[4])) return null;
+  if (!gap || (count === 1 && !recovery[6])) return null;
   group.recovery = {
     role: "recovery",
     duration: gap,
-    kind: on ? "off" : /^j/i.test(recovery[3]) ? "jog" : "recovery",
+    kind: on
+      ? "off"
+      : /^j/i.test(recovery[3])
+        ? "jog"
+        : /^f/i.test(recovery[3])
+          ? "float"
+          : "recovery",
+    paceSPerKm: recovery[4] ? Number(recovery[4]) * 60 + Number(recovery[5]) : undefined,
   };
-  group.recoverAfterLast = !!recovery[4];
+  group.recoverAfterLast = !!recovery[6];
   return group;
 }
 

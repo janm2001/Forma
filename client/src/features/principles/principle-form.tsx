@@ -34,7 +34,8 @@ function Disagreements({ entry }: { entry: JournalEntry }) {
       </ul>
       {blocking && (
         <p className={styles.warning}>
-          Both are on. A plan can only follow one, so change or turn off the other.
+          Both are on. Plans follow your approach first, then John Davis, Renato Canova and Marius
+          Bakken.
         </p>
       )}
     </div>

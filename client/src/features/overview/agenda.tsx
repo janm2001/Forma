@@ -1,6 +1,7 @@
-import type { Activity, IntervalsSnapshot, Period, WorkoutStep } from "@forma/contracts";
+import type { Activity, IntervalsSnapshot, Period, PlanDay, WorkoutStep } from "@forma/contracts";
 import Link from "next/link";
-import { describeTarget, measure, targetLabel } from "@/features/workouts";
+import { openInWorkouts } from "@/features/planner";
+import { describeRecovery, describeTarget, measure, targetLabel } from "@/features/workouts";
 import { ActivityLink } from "./activity-log";
 import { duration, shortDate, volume } from "./format";
 import styles from "./overview.module.css";
@@ -13,14 +14,15 @@ function instructions(step: WorkoutStep) {
     return `${measure(step.duration)} ${label}`;
   }
   const { work, count, recovery, recoverAfterLast } = step;
+  const reps = count > 1 ? `${count} × ` : "";
   const target = work.target;
   const pace = target
     ? ` at ${target.key === "fixed" ? describeTarget(target) : targetLabel(target.key)}`
     : "";
   const rest = recovery
-    ? `, ${measure(recovery.duration)} ${recovery.kind === "jog" ? "jog" : "recovery"} ${recoverAfterLast ? "after each rep" : "between reps"}`
+    ? `, ${describeRecovery(recovery)}${recovery.kind === "jog" || recovery.kind === "float" ? "" : " recovery"}${count > 1 ? (recoverAfterLast ? " after each rep" : " between reps") : ""}`
     : "";
-  return `${count} × ${measure(work.duration)}${pace}${rest}`;
+  return `${reps}${measure(work.duration)}${pace}${rest}`;
 }
 
 function Runner() {
@@ -42,14 +44,51 @@ function Runner() {
   );
 }
 
-export function Today({ plans, completed }: { plans?: Plans; completed?: Activity[] }) {
+/** A day from the approved plan that isn't in the calendar yet. */
+function FromPlan({
+  day,
+  when,
+  withRunner,
+}: {
+  day: PlanDay;
+  // Morning or evening, on a day with two runs.
+  when: string;
+  withRunner: boolean;
+}) {
+  return (
+    <article>
+      <div className={withRunner ? styles.featured : undefined}>
+        <div>
+          <h2>{day.title}</h2>
+          <p>From your plan{when}</p>
+          {day.steps.length > 0 && <p>{day.steps.map(instructions).join(" · ")}</p>}
+        </div>
+        {withRunner && <Runner />}
+      </div>
+      <div className={styles.foot}>
+        {day.resolvedText && <Link href={openInWorkouts(day)}>Open in Create workout ↗</Link>}
+        <Link href="/planner">See plan</Link>
+      </div>
+    </article>
+  );
+}
+
+export function Today({
+  plans,
+  planned,
+  completed,
+}: {
+  plans?: Plans;
+  planned: PlanDay[];
+  completed?: Activity[];
+}) {
   return (
     <section className={styles.session}>
       <div className={styles.row}>
         <span className={styles.mono}>Today’s session</span>
         <Link href="/workouts?view=create">＋ Create workout</Link>
       </div>
-      {!plans?.length && (
+      {!plans?.length && (plans === null || !planned.length) && (
         <div className={styles.featured}>
           {plans === null ? (
             <p>Calendar unavailable. Check Intervals.icu before adding a run.</p>
@@ -99,6 +138,14 @@ export function Today({ plans, completed }: { plans?: Plans; completed?: Activit
             )}
           </div>
         </article>
+      ))}
+      {planned.map((day, index) => (
+        <FromPlan
+          key={day.part}
+          day={day}
+          when={planned.length > 1 ? (day.part === 2 ? ", evening" : ", morning") : ""}
+          withRunner={!plans?.length && !index}
+        />
       ))}
       {completed && (
         <div className={styles.completed}>
