@@ -1,0 +1,73 @@
+.races {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 clamp(14px, 1.9vw, 28px);
+  border-block: var(--border);
+}
+.races button {
+  min-height: 56px;
+  padding-top: 3px;
+  border-bottom: 3px solid transparent;
+  color: var(--muted);
+  font-weight: 400;
+}
+.races [aria-pressed="true"] {
+  border-color: var(--plot);
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.disagreements {
+  margin-top: 22px;
+  padding: 14px 16px;
+  background: var(--surface);
+  border-left: 3px solid var(--plot);
+}
+.disagreements ul {
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.disagreements li {
+  padding: 5px 0;
+}
+.disagreements span {
+  display: block;
+  color: var(--muted);
+  font-size: 14px;
+}
+.source {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 12px 20px;
+  margin: 24px 0;
+}
+.source label {
+  display: grid;
+  gap: 5px;
+}
+.source label:nth-child(2) {
+  flex: 1;
+  min-width: 180px;
+}
+.read {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  text-decoration: none;
+}
+@media (max-width: 640px) {
+  .races > span {
+    width: 100%;
+    padding-top: 12px;
+  }
+  .races button {
+    min-height: 46px;
+  }
+}

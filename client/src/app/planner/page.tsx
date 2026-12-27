@@ -1,6 +1,6 @@
 import { Planner } from "@/features/planner";
-import { PageHeading } from "../page-heading";
-import { pages } from "../pages";
+import { PageHeading } from "@/shared/components/layout/page-heading";
+import { pages } from "@/shared/components/layout/pages";
 
 export const metadata = { title: pages.planner.title };
 

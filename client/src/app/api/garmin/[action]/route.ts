@@ -1,5 +1,5 @@
 import { garminCheckSchema, importRequestSchema, importStatusSchema } from "@forma/contracts";
-import { callApi, toResponse } from "@/shared/local-api";
+import { callApi, toResponse } from "@/shared/api/local-api";
 
 type Context = { params: Promise<{ action: string }> };
 

@@ -142,7 +142,7 @@ The workouts come from John Davis’s [percentages for each race](https://runnin
 | client/src/features/settings | Weekly kilometres, cross-training and race times |
 | client/src/features/planner | Plan setup, calendar, day changes, paces, check list and the printed schedule |
 | client/src/features/overview | Today, activity summaries and interactive Recharts graphs |
-| client/src/shared/sync.tsx | App-wide query cache, refresh and Zagreb date change |
+| client/src/shared | App-wide query cache, refresh and Zagreb date change, navigation and helpers that several features use |
 | api/src/modules/intervals | Provider access, multisport aggregation and wellness history |
 | api/src/modules/workouts        | Deterministic parsing, pace resolution, totals and Intervals.icu text          |
 | api/src/modules/garmin | Read-only Garmin access, FIT decoding and the background import |
@@ -151,7 +151,8 @@ The workouts come from John Davis’s [percentages for each race](https://runnin
 | api                             | NestJS on loopback port 3001. Only this process reads the personal key.          |
 | packages/contracts              | Shared Zod response schemas and inferred TypeScript types                        |
 | compose.yaml                    | Optional local PostgreSQL 17 service                                             |
-| AGENTS.md                       | Engineering conventions and proposed future data model                           |
+| AGENTS.md                       | Domain rules, planner rules and proposed future data model                       |
+| CLAUDE.md | Folder structure and code conventions |
 
 Opening Connections reads [local health](http://127.0.0.1:3001/api/health). Next routes under `/api/sync` validate the three independent read responses from Nest. Browser storage holds no provider credentials. See the [API guide](https://forum.intervals.icu/t/api-access-to-intervals-icu/609/1) and [endpoint reference](https://intervals.icu/api-docs.html).
 

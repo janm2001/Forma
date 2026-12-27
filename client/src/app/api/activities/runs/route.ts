@@ -1,5 +1,5 @@
 import { runsPageSchema, runsQuerySchema } from "@forma/contracts";
-import { callApi, toResponse } from "@/shared/local-api";
+import { callApi, toResponse } from "@/shared/api/local-api";
 
 export async function GET(request: Request) {
   if (request.headers.get("X-Forma-Action") !== "refresh")
@@ -12,5 +12,7 @@ export async function GET(request: Request) {
     ...(year && { year: String(year) }),
     ...(after && { after }),
   });
-  return toResponse(await callApi(`activities/runs?${query}`, runsPageSchema, { action: "refresh" }));
+  return toResponse(
+    await callApi(`activities/runs?${query}`, runsPageSchema, { action: "refresh" }),
+  );
 }

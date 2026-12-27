@@ -242,3 +242,4 @@ export const answerFitnessSchema = z.strictObject({ timesS: timesSchema.nullable
 export type AnswerFitness = z.infer<typeof answerFitnessSchema>;
 /** Approving and adjusting only need the plan as the athlete saw it. */
 export const approvePlanSchema = z.strictObject({ revision });
+export type ApprovePlan = z.infer<typeof approvePlanSchema>;

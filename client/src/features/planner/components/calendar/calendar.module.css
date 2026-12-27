@@ -1,0 +1,191 @@
+.calendar {
+  min-width: 0;
+  padding-right: clamp(20px, 3.55vw, 52px);
+}
+.names,
+.week {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr)) 62px;
+}
+.names span {
+  padding: 12px 10px;
+}
+.names span:where(:last-child),
+.km {
+  padding-inline: 0;
+  text-align: right;
+}
+.km {
+  color: var(--ink);
+}
+.km small {
+  display: block;
+  color: var(--muted);
+  font-size: 13px;
+}
+.week {
+  border-top: var(--border);
+}
+.week:last-child {
+  border-bottom: var(--border);
+}
+.week button {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+  min-height: 118px;
+  padding: 18px 4px 10px 10px;
+  color: var(--muted);
+  font-size: 15px;
+  font-weight: 400;
+  line-height: 1.35;
+  text-align: left;
+  scroll-margin-block: 90px;
+}
+.week button > * {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.week :where(button) > small {
+  font-size: 13px;
+}
+.week button i {
+  font-style: normal;
+}
+.week b {
+  position: relative;
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  white-space: nowrap;
+  margin-bottom: 5px;
+  color: var(--ink);
+  font:
+    400 32px / 1.2 Anton,
+    Impact,
+    sans-serif;
+}
+.week b small {
+  font:
+    12px "SFMono-Regular",
+    monospace;
+  color: var(--muted);
+  text-transform: uppercase;
+}
+.week b svg {
+  width: 13px;
+}
+/* Workouts stand out from easy days. */
+.week :where(button:not([data-kind="easy"], [data-kind="cross"], [data-kind="rest"])) > span {
+  color: var(--ink);
+  font-weight: 700;
+}
+.week :where([data-kind="race"]) > :is(b, span, small) {
+  color: var(--accent);
+}
+.week :where([data-past]) > :is(b, span) {
+  color: var(--muted);
+  font-weight: 400;
+}
+.week [aria-current] b::after {
+  content: "";
+  position: absolute;
+  left: calc(100% + 6px);
+  top: 40%;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--plot);
+}
+.week button:where(:hover, [aria-pressed="true"]) {
+  background: var(--selection);
+}
+.week [aria-pressed="true"] {
+  box-shadow: inset 3px 0 var(--plot);
+}
+.week button:where(:focus-visible) {
+  outline-offset: -2px;
+}
+.km {
+  order: 1;
+  padding-top: 25px;
+}
+.week b em {
+  color: var(--ink);
+  font:
+    700 15px Inter,
+    sans-serif;
+}
+
+@media (max-width: 960px) {
+  .calendar {
+    display: contents;
+  }
+  .week {
+    border-bottom: 0;
+  }
+  .week[data-after] {
+    order: 2;
+  }
+  .names,
+  .week {
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+  }
+  .names span {
+    padding: 12px 0;
+    text-align: center;
+    font-size: 11px;
+  }
+  .names span:where(:last-child) {
+    display: none;
+  }
+  .km {
+    order: 0;
+    grid-column: 1 / -1;
+    padding: 8px 4px 0;
+    font-size: 13px;
+    line-height: 1;
+  }
+  .km small {
+    display: inline;
+    margin-left: 6px;
+    font-size: inherit;
+  }
+  .week button {
+    align-items: center;
+    min-height: 78px;
+    padding: 10px 1px;
+    text-align: center;
+  }
+  .week :where(button) > span {
+    font-size: 12px;
+    letter-spacing: -0.6px;
+    white-space: nowrap;
+  }
+  .week :where(button) > small,
+  .week button i {
+    display: none;
+  }
+  .week b {
+    font-size: 24px;
+  }
+  /* Beside the number they would push it off the middle of a narrow day. */
+  .week b > :is(small, svg, em) {
+    position: absolute;
+    left: calc(100% + 2px);
+    bottom: 5px;
+    font-size: 8px;
+    letter-spacing: 0;
+  }
+  .week b svg {
+    width: 9px;
+  }
+  .week [aria-current] b::after {
+    left: 50%;
+    top: -5px;
+    width: 6px;
+    height: 6px;
+    margin-left: -3px;
+  }
+}

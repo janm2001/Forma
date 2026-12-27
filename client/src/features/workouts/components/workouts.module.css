@@ -1,0 +1,24 @@
+.row,
+.actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.hint,
+.actions p {
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 400;
+}
+.row button {
+  font-size: 14px;
+}
+.actions {
+  padding-top: 4px;
+}
+@media (max-width: 740px) {
+  .actions {
+    flex-direction: column;
+  }
+}

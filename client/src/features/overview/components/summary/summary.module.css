@@ -1,0 +1,54 @@
+.totals {
+  display: grid;
+  grid-template-columns: 1.55fr 1.15fr 0.9fr auto;
+  margin: 17px 0;
+  gap: 6px;
+}
+.totals dd {
+  margin: 4px 0 0;
+  font:
+    400 clamp(19px, 2.1vw, 27px) / 1.2 Anton,
+    sans-serif;
+  white-space: nowrap;
+}
+.sport {
+  padding: 9px 0;
+  border-top: 1px solid var(--line);
+  font-size: 14px;
+}
+.sport strong {
+  flex: 1;
+}
+.sport b {
+  text-align: right;
+  min-width: 72px;
+}
+.sport span {
+  color: var(--muted);
+}
+.sport :is(span, b) {
+  white-space: nowrap;
+}
+.totals dt {
+  color: var(--muted);
+}
+.totals dt {
+  font-size: 14px;
+}
+@media (max-width: 550px) {
+  .totals dt {
+    font-size: 12px;
+  }
+  .sport {
+    font-size: 12px;
+  }
+  .totals dd {
+    font-size: clamp(18px, 5.4vw, 25px);
+  }
+  .sport {
+    gap: 6px;
+  }
+  .sport b {
+    min-width: 56px;
+  }
+}

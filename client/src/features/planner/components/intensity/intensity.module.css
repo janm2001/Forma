@@ -1,0 +1,109 @@
+/* Running time by effort. One hue, because the efforts have an order. */
+.intensity {
+  --effort-easy: #6f434b;
+  --effort-threshold: #a34455;
+  --effort-race: #e0586a;
+  --effort-faster: #f8b3bb;
+}
+:global([data-mode="light"]) .intensity {
+  --effort-easy: #d79aa4;
+  --effort-threshold: #c55a6d;
+  --effort-race: #a01f36;
+  --effort-faster: #5c1020;
+}
+.intensity [data-zone="easy"] {
+  background: var(--effort-easy);
+}
+.intensity [data-zone="threshold"] {
+  background: var(--effort-threshold);
+}
+.intensity [data-zone="racePace"] {
+  background: var(--effort-race);
+}
+.intensity [data-zone="faster"] {
+  background: var(--effort-faster);
+}
+.explain {
+  max-width: 860px;
+  margin: 10px 0 14px;
+  color: var(--muted);
+}
+.effortTable {
+  width: 100%;
+  border-spacing: 0;
+  text-align: right;
+}
+.effortTable :is(th, td) {
+  padding: 8px 0 8px 18px;
+  border-bottom: var(--border);
+  font-weight: 400;
+  white-space: nowrap;
+}
+.effortTable th:first-child {
+  padding-left: 0;
+  text-align: left;
+}
+.effortTable th:nth-child(2),
+.effortTable td:nth-child(2) {
+  width: 50%;
+}
+.effortDone {
+  display: block;
+  color: var(--muted);
+}
+.effortBar {
+  display: flex;
+  gap: 2px;
+  height: 14px;
+  min-width: 2px;
+}
+.effortBar + .effortBar {
+  height: 8px;
+  margin-top: 3px;
+}
+.effortPart {
+  flex-basis: 0;
+  min-width: 2px;
+}
+.effortPart:last-child {
+  border-radius: 0 4px 4px 0;
+}
+.effortKey {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 4px;
+  border-radius: 2px;
+}
+.hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+@media (max-width: 640px) {
+  .effortTable,
+  .effortTable :is(thead, tbody) {
+    display: block;
+  }
+  .effortTable tr {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    padding: 8px 0;
+    border-bottom: var(--border);
+  }
+  .effortTable :is(th, td) {
+    padding: 2px 0;
+    border: 0;
+    font-size: 13px;
+    text-align: left;
+  }
+  .effortTable :is(th:first-child, td:nth-child(2)) {
+    grid-column: 1 / -1;
+    width: auto;
+  }
+  .effortTable thead :is(th:first-child, th:nth-child(2)) {
+    display: none;
+  }
+}

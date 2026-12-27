@@ -1,0 +1,31 @@
+.metrics {
+  display: grid;
+  gap: 6px;
+  grid-template-columns: repeat(4, 1fr);
+  margin: 18px 0 8px;
+}
+.metrics button {
+  text-align: left;
+  font-size: 14px;
+  border-bottom: 2px solid currentColor;
+  padding: 6px 0 10px;
+}
+.metrics button[aria-pressed="false"] {
+  border-bottom: 2px dashed var(--line);
+}
+.metrics strong {
+  display: block;
+  margin: 4px 0 0;
+  font:
+    400 clamp(25px, 3vw, 34px) / 1.2 Anton,
+    sans-serif;
+  white-space: nowrap;
+}
+@media (max-width: 550px) {
+  .metrics button {
+    font-size: 12px;
+  }
+  .metrics {
+    gap: 4px;
+  }
+}

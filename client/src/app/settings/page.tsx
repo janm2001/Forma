@@ -1,6 +1,6 @@
-import { SettingsForm } from "@/features/settings";
-import { PageHeading } from "../page-heading";
-import { pages } from "../pages";
+import { Settings } from "@/features/settings";
+import { PageHeading } from "@/shared/components/layout/page-heading";
+import { pages } from "@/shared/components/layout/pages";
 
 export const metadata = { title: pages.settings.title };
 
@@ -8,7 +8,7 @@ export default function SettingsPage() {
   return (
     <>
       <PageHeading page={pages.settings} compact />
-      <SettingsForm />
+      <Settings />
     </>
   );
 }

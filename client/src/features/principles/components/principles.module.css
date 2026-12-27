@@ -1,0 +1,128 @@
+:global(body):has(.book) {
+  max-width: 1536px;
+  padding-inline: 5%;
+}
+.book {
+  --border: 1px solid var(--line);
+  display: grid;
+  grid-template-columns: 33% 67%;
+  margin: 32px 0 64px;
+  font-variant-numeric: tabular-nums;
+}
+.empty {
+  padding: 28px 0;
+}
+.mono,
+.crumb {
+  font:
+    13px / 1.45 "SFMono-Regular",
+    monospace;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 1.35px;
+  margin: 0;
+}
+.crumb,
+.warning {
+  color: var(--accent);
+}
+
+.entry {
+  min-width: 0;
+  padding-left: clamp(28px, 3.55vw, 57px);
+  border-left: var(--border);
+}
+.entry :is(input, select, textarea) {
+  width: 100%;
+  min-height: 44px;
+  padding: 6px 10px;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--secondary);
+  border-radius: 6px;
+  font: inherit;
+  font-size: 16px;
+}
+.entry textarea {
+  resize: vertical;
+}
+.entry ::placeholder {
+  color: var(--muted);
+}
+.entry [aria-invalid="true"] {
+  border-color: var(--accent);
+}
+/* The journal page. Title and text read like print and grow with their content. */
+.entry :is(.title, .text) {
+  display: block;
+  min-height: 0;
+  padding: 0;
+  background: none;
+  border: 0;
+  border-radius: 0;
+  field-sizing: content;
+  resize: none;
+}
+.entry .title {
+  margin: 15px 0 0;
+  /* Anton is taller than its line. Without this room the field gets a scrollbar. */
+  padding-bottom: max(8px, 0.16em);
+  font:
+    400 clamp(28px, 3.4vw, 48px) / 1.2 Anton,
+    Impact,
+    sans-serif;
+  text-transform: uppercase;
+  letter-spacing: -0.8px;
+}
+.entry .text {
+  min-height: 90px;
+  margin-bottom: 20px;
+  color: var(--muted);
+  font-size: 20px;
+  line-height: 1.5;
+}
+.entry .text:focus {
+  color: var(--ink);
+}
+
+.foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 36px;
+  padding-top: 18px;
+  border-top: var(--border);
+}
+.foot [role="status"] {
+  width: 100%;
+  font-size: 15px;
+}
+.foot button {
+  font-size: 17px;
+}
+.foot .quiet {
+  color: var(--ink);
+  font-weight: 400;
+}
+.foot button:disabled {
+  color: var(--muted);
+  cursor: default;
+}
+@supports not (field-sizing: content) {
+  .entry :is(.title, .text) {
+    resize: vertical;
+  }
+}
+@media (max-width: 960px) {
+  .book {
+    display: block;
+    margin-top: 0;
+  }
+  .entry {
+    padding: 0;
+    border: 0;
+  }
+  .entry .text {
+    font-size: 17px;
+  }
+}

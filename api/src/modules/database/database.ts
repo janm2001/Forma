@@ -1,6 +1,6 @@
 import { HttpException, Injectable, type OnModuleDestroy } from "@nestjs/common";
 import { PrismaPg } from "@prisma/adapter-pg";
-import { env } from "../../config";
+import { env } from "../../config/env";
 import { PrismaClient } from "../../generated/prisma/client";
 import { storageFailure } from "./failure";
 

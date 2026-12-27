@@ -1,8 +1,8 @@
 import { libraryRangeSchema } from "@forma/contracts";
 import { ActivityEditor, History, WorkoutLibrary } from "@/features/library";
-import { WorkoutEditor } from "@/features/workouts/workout-editor";
-import { PageHeading } from "../page-heading";
-import { pages } from "../pages";
+import { WorkoutEditor } from "@/features/workouts";
+import { PageHeading } from "@/shared/components/layout/page-heading";
+import { pages } from "@/shared/components/layout/pages";
 
 export const metadata = { title: pages.workouts.title };
 

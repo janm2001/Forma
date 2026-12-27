@@ -1,0 +1,66 @@
+.primary {
+  background: var(--mark);
+  color: white;
+  padding: 11px 20px;
+  border-radius: 7px;
+}
+.primary span {
+  margin-left: 14px;
+}
+.primary:hover {
+  background: var(--plot);
+  color: white;
+}
+.primary:disabled {
+  color: var(--muted);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  cursor: not-allowed;
+}
+.dialog {
+  background: var(--canvas);
+  color: var(--ink);
+  width: min(94%, 520px);
+  padding: 24px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.dialog::backdrop {
+  background: #0009;
+}
+.dialog p {
+  margin: 16px 0;
+}
+@media (max-width: 740px) {
+  .primary {
+    width: 100%;
+  }
+}
+
+.dialog pre {
+  padding: 12px;
+  max-height: 32vh;
+  overflow: auto;
+  background: var(--surface);
+  white-space: pre-wrap;
+  font-size: 13px;
+}
+.foot {
+  font-size: 15px;
+}
+.dialog > [role="status"] p {
+  margin: 4px 0 12px;
+}
+.dialog pre {
+  user-select: all;
+}
+.translation {
+  margin: 16px 0;
+  border-block: 1px solid var(--line);
+  padding-block: 10px;
+}
+.translation summary {
+  cursor: pointer;
+  font-weight: bold;
+  color: var(--muted);
+}

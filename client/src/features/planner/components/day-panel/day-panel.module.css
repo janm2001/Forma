@@ -1,0 +1,126 @@
+.crumb {
+  color: var(--accent);
+}
+
+.panel {
+  position: sticky;
+  top: 16px;
+  align-self: start;
+  min-width: 0;
+  padding: 12px 0 0 clamp(20px, 3.55vw, 52px);
+  border-left: var(--border);
+}
+.panel h2 {
+  margin: 10px 0 6px;
+  font:
+    400 clamp(34px, 4.3vw, 64px) / 1.2 Anton,
+    Impact,
+    sans-serif;
+  text-transform: uppercase;
+  letter-spacing: -0.8px;
+  overflow-wrap: anywhere;
+}
+.panel h3 {
+  margin: 24px 0 6px;
+}
+.effort {
+  font-size: 18px;
+}
+.steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 28px;
+  margin-top: 14px;
+}
+.steps > :where(p, .links) {
+  width: 100%;
+  margin: 0;
+}
+.step {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.step > span {
+  min-width: 78px;
+}
+.step strong {
+  min-width: 92px;
+  font-size: 18px;
+  text-align: center;
+  white-space: nowrap;
+}
+.step button {
+  width: 44px;
+  border: 1px solid var(--secondary);
+  border-radius: 6px;
+  color: var(--ink);
+  font-size: 22px;
+  font-weight: 400;
+  line-height: 1;
+}
+.effort::first-letter {
+  text-transform: uppercase;
+}
+.workout {
+  margin-top: 18px;
+}
+.workout h3 {
+  margin: 0;
+  font-size: 18px;
+  text-transform: capitalize;
+}
+.reasons {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.reasons a {
+  display: inline-block;
+  padding: 5px 0;
+  font-weight: 400;
+}
+.next {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-height: 56px;
+  margin-top: 20px;
+  border-block: var(--border);
+  color: var(--muted);
+  font-weight: 400;
+  text-align: left;
+}
+.next strong {
+  flex: 1;
+  color: var(--ink);
+}
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 28px;
+  margin-top: 12px;
+}
+.links a {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  text-decoration: none;
+}
+
+@media (max-width: 960px) {
+  .panel {
+    position: static;
+    align-self: stretch;
+    order: 1;
+    padding: 22px 0 28px;
+    border-left: 0;
+    border-top: 3px solid var(--plot);
+  }
+}

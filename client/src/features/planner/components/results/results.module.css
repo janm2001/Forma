@@ -1,0 +1,30 @@
+/* Planned next to done. */
+.result {
+  margin-top: 14px;
+  padding: 12px 16px;
+  background: var(--surface);
+  border-left: 3px solid var(--secondary);
+}
+.result p {
+  margin: 0;
+}
+.result a {
+  display: inline-block;
+  padding: 8px 0 2px;
+}
+.key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 22px;
+  margin: -28px 0 28px;
+  color: var(--muted);
+  font-size: 15px;
+}
+.key b {
+  color: var(--ink);
+}
+@media (max-width: 640px) {
+  .key {
+    margin-top: 0;
+  }
+}

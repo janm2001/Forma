@@ -24,7 +24,7 @@ Use **one repository, one Next.js web app, one NestJS API and one PostgreSQL dat
 | Next.js App Router with React                 | File-based routes and layouts for each screen. Add client components where the athlete types, edits the calendar or explores a chart.                     |
 | CSS Modules and CSS custom properties         | The existing Forma light and dark palettes, typography and responsive layouts can be reused directly. Add accessible primitives only where needed.            |
 | Native fetch and TanStack Query               | A small typed HTTP client plus cache updates for the calendar, workout history and journal after a change.                                                    |
-| Zod, with React Hook Form for complex editors | Share request shapes and validation messages. Quick entry can stay a single input. Use a form library for multi-field steps and nested repeats when useful.   |
+| Zod with React Hook Form                      | Share request shapes and validation messages. Every form with typed values uses both. Quick entry stays a single input that opens the editor.                 |
 | NestJS REST API                               | One place for athlete access, parsing, planning, persistence and Garmin credentials. Ordinary JSON endpoints are enough.                                      |
 | PostgreSQL with Prisma ORM and migrations     | Foreign keys and unique constraints protect history. Interval rows support SQL analysis. JSONB holds small, ordered workout definitions that vary by session. |
 | Garmin FIT JavaScript SDK when import starts  | Decode original activity data with a maintained format reader. Keep Garmin-specific terminology in the integration module.                                    |
@@ -33,14 +33,18 @@ Use an ordinary Node runtime for the API and a private PostgreSQL database. The 
 
 ### Boundaries
 
-| Proposed location               | Responsibility                                                                                                   |
+| Location                        | Responsibility                                                                                                   |
 | ------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| `client/src/app`                | Routes, layout, navigation and composition across features.                                                      |
-| `client/src/features/<feature>` | Feature UI, queries, mutations, form logic and local presentation helpers.                                       |
-| `client/src/shared`             | The HTTP client, theme tokens, basic UI and genuinely reused formatters.                                         |
-| `api/src/modules/<feature>`     | Controllers, injectable services, data access and pure training functions for one capability.                    |
+| `client/src/app`                | Routes, layout and `app/api` handlers. They compose features through each feature's `index.ts`.                  |
+| `client/src/features/<feature>` | One feature, split into `api/`, `components/<area>/`, `hooks/`, `schemas/` and `utils/`.                         |
+| `client/src/shared`             | The HTTP client, navigation, sync, and hooks and formatters that several features use.                           |
+| `client/src/styles`             | Global styles and theme tokens.                                                                                  |
+| `api/src/modules/<feature>`     | `controllers/`, `services/` and named folders with pure training functions for one capability.                  |
+| `api/src/common`                | The action guard, the Zod pipe and calendar dates.                                                               |
 | `api/prisma`                    | Schema and reviewed migrations. Only the API accesses the database.                                              |
 | `packages/contracts`            | Shared Zod schemas, inferred API types and unit conventions. Keep this free of React, NestJS and Prisma imports. |
+
+CLAUDE.md has the full folder rules.
 
 Let `workouts` own templates and parsing, `planning` own blocks, races, coaching rules and calendar decisions, `activities` own completed runs, intervals and feedback, `intervals` own Intervals.icu access and `garmin` own direct Garmin reads. Add `reviews` when weekly and block analysis arrive. A screen can read several modules. Overview needs no database table of its own.
 
@@ -128,21 +132,17 @@ Group `10×1 km`, `10×3 min`, `8×1 km` and `8×3 min` under Threshold interval
 
 The planner in `api/src/modules/planning` builds a complete dated plan from the A race backward. It uses fixed rules and plain arithmetic, never AI. The aim is about 80% right. The athlete edits the rest. See README.md for the numbers.
 
-| File | Responsibility |
+| Folder | Responsibility |
 | --- | --- |
-| `decisions.ts` | Answers from the principles that are on. The athlete's own approach decides, then Davis, Canova and Bakken. |
-| `paces.ts` | Percent of pace, controlled threshold, symbolic paces such as `@goal`, `@800m` or `@95% 10k`, and the pace for any race length |
-| `progressions.ts` | Workouts per race and phase, with their sources |
-| `weeks.ts` | Phases, weekly kilometres and the workouts each week should have |
-| `schedule.ts` | The best weekdays for them, different from the week before. It only considers layouts that respect recovery. |
-| `place-workouts.ts`, `fill-week.ts`, `build-plan.ts` | Special block, easy days and the final days with their reasons |
-| `settings.service.ts`, `recent-km.ts` | Weekly kilometres, cross-training and race times from Settings, and what the imported runs show |
-| `legend.ts` | What each pace of a plan stands for, for the exported schedule |
-| `vary.ts` | A smaller or other version of a workout that is already in the plan |
-| `check-plan.ts` | Every rule or principle the finished plan misses |
-| `fitness.ts` | Race times that recent races and threshold workouts point to |
-| `completed.ts` | What happened on each past day, and when next week should be easier |
-| `intensity.ts` | Running time by effort, planned and done |
+| `controllers/`, `services/` | Routes, and reading and saving plans, principles and settings with their revisions |
+| `principles/` | `decisions.ts` answers from the principles that are on. The athlete's own approach decides, then Davis, Canova and Bakken. `rules.ts` finds the ones that disagree. |
+| `paces/` | `paces.ts` has percent of pace, controlled threshold, symbolic paces such as `@goal`, `@800m` or `@95% 10k`, and the pace for any race length. `legend.ts` says what each pace of a plan stands for. |
+| `workouts/` | `programs/` has one file of workouts per race, with their sources. `vary.ts` makes a smaller or other version of a workout that is already in the plan. `options.ts` lists the workouts the athlete can pick. |
+| `builder/` | `build-plan.ts` runs the steps. `weeks.ts` sets phases, weekly kilometres and the workouts of each week. `schedule.ts` finds the best weekdays, different from the week before, among layouts that respect recovery. `place-workouts.ts` and `fill-week.ts` add the special block, easy days and the final days with their reasons. |
+| `edits/` | Changing or swapping days, new race times and an easier week |
+| `checks/` | `check-plan.ts` collects every rule or principle the finished plan misses |
+| `analysis/` | `completed.ts` says what happened on each past day and when next week should be easier. `fitness.ts` finds race times that recent races and threshold workouts point to. `intensity.ts` has running time by effort and `recent-km.ts` what the imported runs show. `present-plan.ts` puts the answer together. |
+| `storage/` | Turns database rows into plans and settings, and back |
 
 ### Rules to keep
 
@@ -163,7 +163,7 @@ The planner in `api/src/modules/planning` builds a complete dated plan from the 
 15. Cross-training is off unless the athlete asks for it. It replaces easy runs with the same time, first after hard work, and never a workout, the day before a race or the last week. The replaced kilometres never move to other days. Always show running kilometres and total training time separately, and never count cross-training as kilometres.
 16. An easy double becomes one run with the kilometres of both, up to the longest easy run. Changing a workout never leaves a second run the athlete didn’t ask to keep.
 17. The exported schedule and its legend read the paces from the workout texts, so they always match the plan.
-18. No workout appears twice in the same size. `vary.ts` only changes the main set, never the kind of day. The athlete's own lists and edited days stay as written, and **Check** names their repeats.
+18. No workout appears twice in the same size. `workouts/vary.ts` only changes the main set, never the kind of day. The athlete's own lists and edited days stay as written, and **Check** names their repeats.
 19. Ladders get faster as reps get shorter, from 110% for 600 m to 115% for 200 m. Never use one percent for a whole ladder.
 20. Forma only suggests new race times or an easier week. The athlete decides, and both open a draft. Never suggest more training than planned.
 21. Fitness ignores RPE, because it follows from the type of run, and treadmill workouts, because their distance is an estimate. Slower times need a race and the workouts to agree.
@@ -187,12 +187,12 @@ Keep reading and publishing independent. The capability check below is based on 
 ### Import and reconciliation
 
 - The Garmin Personal API leaves notes out. Read them from Intervals.icu, matched by Garmin activity ID, and only fill in empty ones.
-- A treadmill distance is an estimate. `activities/treadmill.ts` corrects it from the pace in the notes, or from a distance corrected in Garmin, when a run is read. Never write the correction into SourceLap.
+- A treadmill distance is an estimate. `activities/laps/treadmill.ts` corrects it from the pace in the notes, or from a distance corrected in Garmin, when a run is read. Never write the correction into SourceLap.
 - An import reads 90 days or one year, never more. Older runs say little about the athlete's training now.
-- One import runs at a time, in the background, from the newest run back. It answers at once and keeps its progress in memory. Garmin gives no numbers for its limit. About 100 requests a minute were measured in December 2026, so `garmin.service.ts` stays at 80. A rate limit makes the import wait, then stop with what is saved. Never raise the pace without measuring again.
-- Garmin marks almost no races. `activities/races.ts` finds them by distance and time against the times in Settings: within 5% is a race, up to 10% is a question for the athlete. Heart rate doesn't tell races apart.
-- `activities/effort.ts` sets the RPE by type of run when a run is first saved or gets its type: threshold 7, or 8 with reps up to 1 km or 3 min, hills and fartlek 9, races 10. Others keep Garmin's value. An RPE the athlete entered always stays.
-- A workout whose middle rep is slower than 4:00/km was run with a slower group. `hasSlowReps` in `activities/summary.ts` leaves it out of variations, suggestions and planned workouts, unless the athlete chose a type. The type `group` leaves out any run. Its kilometres and easy time count. An uncorrected treadmill pace never decides this.
+- One import runs at a time, in the background, from the newest run back. It answers at once and keeps its progress in memory. Garmin gives no numbers for its limit. About 100 requests a minute were measured in December 2026, so `garmin/services/garmin.service.ts` stays at 80. A rate limit makes the import wait, then stop with what is saved. Never raise the pace without measuring again.
+- Garmin marks almost no races. `activities/races/races.ts` finds them by distance and time against the times in Settings: within 5% is a race, up to 10% is a question for the athlete. Heart rate doesn't tell races apart.
+- `activities/runs/effort.ts` sets the RPE by type of run when a run is first saved or gets its type: threshold 7, or 8 with reps up to 1 km or 3 min, hills and fartlek 9, races 10. Others keep Garmin's value. An RPE the athlete entered always stays.
+- A workout whose middle rep is slower than 4:00/km was run with a slower group. `hasSlowReps` in `activities/runs/summary.ts` leaves it out of variations, suggestions and planned workouts, unless the athlete chose a type. The type `group` leaves out any run. Its kilometres and easy time count. An uncorrected treadmill pace never decides this.
 - Page every list of runs. Load laps only for the runs that need them.
 - Allow overlapping date ranges. Upsert on Garmin ID and check the file hash across upload paths. Confirm uncertain matches using sport, start and duration. Keep unplanned activities. Never merge by date alone.
 - Decode laps in order. Auto Lap, manual splits and workout steps can differ. Use reliable step information where available. Mark uncertain intervals `unknown` and allow corrections. Keep summary-only runs if laps are missing.
@@ -230,9 +230,9 @@ These two workflows are instructions for a contributor or coding agent reading t
 
 **Use for** a Next.js route, component, form or client query.
 
-1. Trace the athlete's action from route to response. Compose features in the route. Avoid imports into another feature's private files. Keep UI-only types close to the consuming component.
+1. Trace the athlete's action from route to response. Compose features in the route. Import another feature only through its `index.ts`. Keep UI-only types close to the consuming component.
 2. Use server components for the shell. Put client boundaries around interactivity. Let TanStack Query own mutable server data. Avoid duplicate fetching in a server component and a client effect.
-3. Keep typed requests and query keys with the feature. Key by the relevant filters. Acceptance refreshes the calendar and Overview. Correcting a rep refreshes history and summaries. Preserve unsaved input.
+3. Keep typed requests and query keys with the feature. Key by the relevant filters. Acceptance refreshes the calendar and Overview. Correcting a rep refreshes history and summaries. Preserve unsaved input. Build every form with typed values with React Hook Form and a schema from the feature's `schemas/`.
 4. Use the URL for the date range, workout and comparison filters. Use local state for transient edits. Extract shared UI when the responsibilities are clear.
 5. Keep Forma's theme tokens, Anton headings, Inter body and the four illustrations. Check desktop, phone, both themes, keyboard use and visible selection beyond color. On phones, give the calendar full width with details below.
 6. Separate loading, empty, stale, disconnected and failed states. Keep an unresolved target editable. Confirm that saving a library variation cannot schedule or publish it.
@@ -242,7 +242,7 @@ These two workflows are instructions for a contributor or coding agent reading t
 **Use for** a REST endpoint, schema change, Garmin integration, planner rule or calculation.
 
 1. Identify the owning module. Use constructor injection and explicit provider exports. Resolve cycles by moving orchestration to the caller.
-2. Controllers translate HTTP. Validate input with the shared Zod schema at the Nest boundary. Services enforce ownership and domain rules. A valid date can still violate a locked plan.
+2. Controllers translate HTTP. Validate input with `ZodPipe` and the shared Zod schema, before the controller runs. Services enforce ownership and domain rules. A valid date can still violate a locked plan.
 3. Keep parsing, rep arithmetic and calendar calculations pure. Inject Prisma into services needing data. Extract queries when repeated or complex. Only the Garmin module talks to Garmin.
 4. Select required columns, batch related reads and enforce uniqueness in PostgreSQL. Verify the expected revision on edits. Keep network calls outside transactions. Explain migration impact and rollback risk.
 5. Map expected failures to Nest exceptions. Return a stable code, safe message and optional field errors. Distinguish invalid input, schedule conflicts and provider outages. Keep unexpected error details private.

@@ -1,9 +1,9 @@
-import { SyncProvider } from "@/shared/sync";
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
-import "./colors.css";
-import "./globals.css";
-import { Navigation } from "./navigation";
+import { SyncProvider } from "@/shared/components/sync/sync-provider";
+import "../styles/colors.css";
+import "../styles/globals.css";
+import { Navigation } from "@/shared/components/layout/navigation";
 
 export const metadata: Metadata = {
   title: { default: "Forma", template: "%s · Forma" },

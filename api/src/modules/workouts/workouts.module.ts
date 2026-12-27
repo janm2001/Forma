@@ -1,9 +1,9 @@
-import { DatabaseModule } from "../database/database.module";
-import { SessionStore } from "./session-store";
-import { WorkoutReview } from "./review";
 import { Module } from "@nestjs/common";
+import { DatabaseModule } from "../database/database.module";
 import { IntervalsModule } from "../intervals/intervals.module";
-import { WorkoutsController } from "./workouts.controller";
+import { WorkoutsController } from "./controllers/workouts.controller";
+import { WorkoutReview } from "./services/review.service";
+import { SessionStore } from "./services/session-store.service";
 
 @Module({
   imports: [DatabaseModule, IntervalsModule],

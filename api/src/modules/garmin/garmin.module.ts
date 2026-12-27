@@ -1,9 +1,9 @@
 import { Module } from "@nestjs/common";
 import { DatabaseModule } from "../database/database.module";
 import { IntervalsModule } from "../intervals/intervals.module";
-import { GarminController } from "./garmin.controller";
-import { GarminService } from "./garmin.service";
-import { GarminImport } from "./import.service";
+import { GarminController } from "./controllers/garmin.controller";
+import { GarminService } from "./services/garmin.service";
+import { GarminImport } from "./services/import.service";
 
 @Module({
   imports: [DatabaseModule, IntervalsModule],

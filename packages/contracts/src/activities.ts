@@ -177,6 +177,7 @@ export const garminCheckSchema = z.object({ connected: z.literal(true) });
 export const importRangeSchema = z.enum(["recent", "year"]);
 export type ImportRange = z.infer<typeof importRangeSchema>;
 export const importRequestSchema = z.strictObject({ range: importRangeSchema });
+export type ImportRequest = z.infer<typeof importRequestSchema>;
 /** A running import, or how the last one ended. */
 export const importStatusSchema = z.object({
   state: z.enum(["idle", "listing", "saving", "waiting", "done", "stopped", "failed"]),
