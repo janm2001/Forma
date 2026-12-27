@@ -1,0 +1,171 @@
+import type { DayKind, Plan, PlanDay } from "@forma/contracts";
+
+const date = (options: Intl.DateTimeFormatOptions) => {
+  const format = new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", ...options });
+  return (day: string) => format.format(new Date(day)).replace(",", "");
+};
+export const longDate = date({ weekday: "long", day: "numeric", month: "long" });
+export const dayDate = date({ weekday: "short", day: "numeric", month: "short" });
+export const shortDate = date({ day: "numeric", month: "short" });
+export const month = date({ month: "short" });
+export const daysBetween = (from: string, to: string) =>
+  (Date.parse(to) - Date.parse(from)) / 86400000;
+export const addDays = (day: string, count: number) =>
+  new Date(Date.parse(day) + count * 86400000).toISOString().slice(0, 10);
+/** Monday is 0. */
+export const weekday = (day: string) => (new Date(day).getUTCDay() + 6) % 7;
+export const monday = (day: string) => addDays(day, -weekday(day));
+export const weekdays = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+
+/** What the athlete can choose when changing a day. It sets the easy days that follow. */
+export const kindLabels = {
+  easy: "Easy run",
+  threshold: "Threshold",
+  steady: "Steady run",
+  workout: "Other workout",
+  tuneUp: "Tune-up",
+  block: "Special block",
+  rest: "Rest",
+} satisfies Partial<Record<DayKind, string>>;
+
+/** Splits a title such as “Hills 8×300 m” or “5×2 km race pace” into the reps and their effort. */
+export function headline({ kind, title }: Pick<PlanDay, "kind" | "title">) {
+  if (kind === "block") return { main: "Special block", effort: title.split(", ")[1] ?? "" };
+  const [, before, main, name, percent] =
+    /^(?:(Hills|Fartlek) )?(.+?)(?: (threshold|race pace)| at (\d+%.*))?$/.exec(title) ?? [];
+  return { main: main ?? title, effort: before ?? name ?? percent ?? "" };
+}
+
+export type Unit = "km" | "min";
+type Amount = Pick<PlanDay, "distanceM" | "durationS">;
+/** 45 min, or 1 h 23 from an hour on. */
+function minutes(seconds: number) {
+  const total = Math.round(seconds / 60);
+  if (total <= 60) return `${total} min`;
+  return `${Math.floor(total / 60)} h ${String(total % 60).padStart(2, "0")}`;
+}
+/** The size of one or more runs together, in kilometres or as time. */
+export function amount(runs: Amount[], unit: Unit, digits = 1) {
+  const sum = (key: keyof Amount) => runs.reduce((total, run) => total + run[key], 0);
+  return unit === "km" ? kilometres(sum("distanceM"), digits) : minutes(sum("durationS"));
+}
+/** Two runs next to each other, such as 8 + 10 km. */
+const both = (runs: Amount[], unit: Unit) =>
+  runs.map((run) => amount([run], unit).replace(/ (km|min)$/, "")).join(" + ");
+
+/** What a whole day is called. An easy day can have two runs, and threshold an evening run. */
+export function dayTitle([first, second]: PlanDay[], unit: Unit = "km"): string {
+  if (!first) return "";
+  if (first.kind === "block") return "Special block";
+  if (first.kind !== "easy")
+    return second ? `${first.title} and ${amount([second], unit)} easy` : first.title;
+  if (second) return `Easy ${both([first, second], unit)} ${unit}`;
+  return unit === "km"
+    ? first.title
+    : first.title.replace(/[\d.]+ km/, amount([{ ...first, ...easyPart(first) }], unit));
+}
+/** An easy run without its strides, which the title names next to it. */
+function easyPart({ steps, distanceM, durationS }: PlanDay): Amount {
+  const easy = steps.find(({ role }) => role === "easy");
+  if (!easy || !("duration" in easy) || !("distanceM" in easy.duration) || !distanceM)
+    return { distanceM, durationS };
+  const metres = easy.duration.distanceM;
+  return { distanceM: metres, durationS: (durationS * metres) / distanceM };
+}
+
+/** One or two words for a day in the calendar. A phone has no room for the ending. */
+export function calendarLabel(
+  parts: PlanDay[],
+  plan: Plan,
+  unit: Unit,
+): { main: string; effort: string; ending?: string } {
+  const [day, second] = parts;
+  if (!day) return { main: "", effort: "" };
+  if (day.kind === "race") {
+    const race = plan.settings.races.find(({ localDate }) => localDate === day.localDate);
+    return {
+      main: { "1500m": "1500 m", "3k": "3K", "5k": "5K", "10k": "10K", half: "Half" }[
+        race?.race ?? "10k"
+      ],
+      effort: `${race?.priority ?? "A"} race`,
+    };
+  }
+  if (day.kind === "block") return { main: "Block", effort: "2 workouts" };
+  if (day.kind === "easy") {
+    const extra = /strides|hill sprints/.exec(day.title)?.[0];
+    const name = day.title.startsWith("Long") ? "Long easy" : "Easy";
+    return second
+      ? { main: both(parts, unit), ending: unit === "km" ? unit : "", effort: "Easy, 2 runs" }
+      : { main: amount([easyPart(day)], unit), effort: extra ? `${name} + ${extra}` : name };
+  }
+  const { main, effort: name } = headline(day);
+  const effort = second ? `${name} + ${amount([second], unit)}` : name;
+  // 3-2-2-1 km and 2×(400, 300, 200 m) are too long for a phone.
+  const short = main.replace(/(\d-\d) km$/, "$1").replace(/(\d+)×\(.+\)/, "$1 ladders");
+  const [, reps, ending] = /^(\d+×\d+) (m)$/.exec(short) ?? [];
+  return { main: reps ?? short, ending, effort };
+}
+
+/** Today's workout with its paces filled in. Sending it stays a separate step. */
+export function openInWorkouts({ title, resolvedText }: PlanDay) {
+  return {
+    pathname: "/workouts",
+    query: { view: "create", text: resolvedText, name: title },
+  };
+}
+
+const kilometres = (metres: number, digits: number) =>
+  `${(metres / 1000).toLocaleString("en-GB", { maximumFractionDigits: digits })} km`;
+
+/** A part of a workout that can grow or shrink with one press. */
+export interface Step {
+  id: number;
+  name: string;
+  label: string;
+  // The whole workout with one rep or one kilometre more or less.
+  less?: string;
+  more?: string;
+}
+/** Finds the reps and kilometres to adjust. Ladders with many parts have none. */
+export function stepsOf({ kind, text }: Pick<PlanDay, "kind" | "text">): Step[] {
+  const found = [
+    ...text.matchAll(/(\d+)\s*[x×]\s*(\d+(?:\.\d+)?)\s*(km|min|m|s)\b|(\d+)\s*km(?=\s+easy)/gi),
+  ];
+  const put = (match: RegExpExecArray, at: number, before: string, value: number) =>
+    text.slice(0, match.index + at) + value + text.slice(match.index + at + before.length);
+  const steps = found.flatMap((match, id): Step[] => {
+    const [whole, reps, length = "", unit = "km", easyKm] = match;
+    // One long run changes by a kilometre, and everything else by a rep.
+    const single = reps === "1";
+    const value = single || easyKm ? (easyKm ?? length) : (reps ?? "");
+    if (single && unit !== "km") return [];
+    const at = single ? whole.indexOf(length, whole.search(/[x×]/i)) : 0;
+    const [least, most] = single || easyKm ? [3, 45] : [2, 40];
+    const count = Number(value);
+    return [
+      {
+        id,
+        name: single || easyKm ? "kilometre" : "rep",
+        label: single || easyKm ? `${value} km` : `${reps} × ${length} ${unit}`,
+        less: count > least ? put(match, at, value, count - 1) : undefined,
+        more: count < most ? put(match, at, value, count + 1) : undefined,
+      },
+    ];
+  });
+  if (kind === "easy") return steps.slice(0, 1);
+  return found.length > 2 ? [] : steps;
+}
+
+/** Reads 31:55 or 1:09:30 as seconds. */
+export function readTime(text: string) {
+  const match = /^(?:(\d):)?(\d{1,2}):([0-5]\d)$/.exec(text.trim());
+  if (!match) return undefined;
+  const [, hours = "0", minutes, seconds] = match;
+  return Number(hours) * 3600 + Number(minutes) * 60 + Number(seconds);
+}
+export function formatTime(seconds: number) {
+  const pad = (value: number) => String(value).padStart(2, "0");
+  const hours = Math.floor(seconds / 3600);
+  const minutes = Math.floor((seconds % 3600) / 60);
+  return `${hours ? `${hours}:${pad(minutes)}` : minutes}:${pad(seconds % 60)}`;
+}

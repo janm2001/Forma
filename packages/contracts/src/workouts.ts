@@ -44,7 +44,9 @@ const group = z.object({
     .object({
       role: z.literal("recovery"),
       duration,
-      kind: z.enum(["jog", "recovery", "off"]),
+      kind: z.enum(["jog", "recovery", "off", "float"]),
+      // Only a float can have a pace.
+      paceSPerKm: pace.optional(),
     })
     .nullable(),
   recoverAfterLast: z.boolean(),

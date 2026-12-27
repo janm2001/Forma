@@ -1,5 +1,5 @@
 import { expandSteps, type WorkoutPreview, type WorkoutStep } from "@forma/contracts";
-import { describeTarget, measure } from "./format";
+import { describeRecovery, describeTarget, measure } from "./format";
 import styles from "./workouts.module.css";
 
 const labels = {
@@ -27,21 +27,23 @@ export function Steps({ steps }: { steps: WorkoutStep[] }) {
         }
         const { count, work, recovery, recoverAfterLast } = step;
         const target = work.target;
+        const recoveries = count - (recoverAfterLast ? 0 : 1);
         return (
           <li key={step.position} className={styles.group}>
             <div className={styles.row}>
               <strong>
-                {count} × {measure(work.duration)}
+                {count > 1 && `${count} × `}
+                {measure(work.duration)}
               </strong>
               {target && <strong>{describeTarget(target)}</strong>}
             </div>
             {recovery && (
               <div className={styles.row}>
-                <span>{count - (recoverAfterLast ? 0 : 1)} × Recovery</span>
                 <span>
-                  {measure(recovery.duration)}
-                  {recovery.kind === "jog" && " jog"}
+                  {recoveries > 1 && `${recoveries} × `}
+                  {recovery.kind === "float" ? "Float" : "Recovery"}
                 </span>
+                <span>{describeRecovery(recovery)}</span>
               </div>
             )}
           </li>

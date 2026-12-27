@@ -153,3 +153,41 @@ model CoachingPrinciple {
   createdAt DateTime @default(now()) @db.Timestamptz(3)
   updatedAt DateTime @updatedAt @db.Timestamptz(3)
 }
+
+enum PlanState {
+  DRAFT
+  APPROVED
+  ARCHIVED
+}
+
+// A plan toward one A race. The migration allows one draft and one approved plan.
+model TrainingPlan {
+  id         String    @id @default(uuid()) @db.Uuid
+  state      PlanState @default(DRAFT)
+  revision   Int       @default(1)
+  // Races, goal time, times you can run now, weekly kilometres and workout days.
+  settings   Json      @db.JsonB
+  createdAt  DateTime  @default(now()) @db.Timestamptz(3)
+  approvedAt DateTime? @db.Timestamptz(3)
+  days       PlanDay[]
+}
+
+// Part 2 is the afternoon workout of a special block.
+model PlanDay {
+  planId        String       @db.Uuid
+  plan          TrainingPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+  localDate     DateTime     @db.Date
+  part          Int          @default(1)
+  phase         String
+  kind          String
+  title         String
+  // Can point at a pace, such as @goal, so new race times change it.
+  text          String
+  distanceM     Int
+  why           String
+  link          String?
+  principleKeys String[]
+  edited        Boolean      @default(false)
+
+  @@id([planId, localDate, part])
+}

@@ -24,7 +24,12 @@ export default async function WorkoutsPage({
     return (
       <>
         <PageHeading page={pages.workouts} compact />
-        <WorkoutEditor key={session ?? text} sessionId={session} initialText={text} />
+        <WorkoutEditor
+          key={session ?? text}
+          sessionId={session}
+          initialText={text}
+          initialName={read("name")?.slice(0, 120) || undefined}
+        />
       </>
     );
   }

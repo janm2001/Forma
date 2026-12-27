@@ -266,6 +266,9 @@
 .session .foot {
   border-top: var(--border);
 }
+.session article + article :where(.foot) {
+  margin-top: 14px;
+}
 .instructions {
   white-space: pre-wrap;
 }

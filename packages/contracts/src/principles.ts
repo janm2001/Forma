@@ -14,6 +14,7 @@ export const trainingSchema = z.enum([
   "racePace",
   "longFastRun",
   "longRun",
+  "specialBlock",
   "strides",
 ]);
 export type Training = z.infer<typeof trainingSchema>;
@@ -24,6 +25,16 @@ const perPhase = <T extends z.ZodType>(value: T) => z.record(phaseSchema, value)
 const presenceSchema = z.union([z.literal("include"), z.int().min(0).max(7)]).nullable();
 export type Presence = z.infer<typeof presenceSchema>;
 const percent = z.int().min(10).max(150).nullable();
+const count = z.int().min(0).max(7).nullable();
+// Easy days that follow each kind of day.
+export const recoverySchema = z.strictObject({
+  threshold: count,
+  steady: count,
+  workout: count,
+  block: count,
+  race: count,
+});
+export type RecoveryDays = z.infer<typeof recoverySchema>;
 export const principleRuleSchema = z.discriminatedUnion("affects", [
   z.strictObject({
     affects: z.literal("training"),
@@ -37,7 +48,22 @@ export const principleRuleSchema = z.discriminatedUnion("affects", [
   }),
   z.strictObject({
     affects: z.literal("easyDays"),
-    phases: perPhase(z.int().min(0).max(7).nullable()),
+    phases: perPhase(count),
+  }),
+  z.strictObject({
+    // The same in every phase.
+    affects: z.literal("recovery"),
+    easyDays: recoverySchema,
+  }),
+  z.strictObject({
+    // A race counts as one workout.
+    affects: z.literal("workoutsPerWeek"),
+    phases: perPhase(z.strictObject({ least: count, most: count })),
+  }),
+  z.strictObject({
+    // The longest single easy run, in minutes. More kilometres become a second run.
+    affects: z.literal("easyRun"),
+    phases: perPhase(z.int().min(20).max(180).nullable()),
   }),
   z.strictObject({
     affects: z.literal("phaseWeeks"),
@@ -46,6 +72,8 @@ export const principleRuleSchema = z.discriminatedUnion("affects", [
   z.strictObject({
     // One workout per line, in the shorthand of the workout editor.
     affects: z.literal("workouts"),
+    // The kind of training this list is for.
+    training: trainingSchema.default("racePace"),
     phases: perPhase(z.string().max(2000)),
   }),
 ]);

@@ -126,25 +126,35 @@ Group `10×1 km`, `10×3 min`, `8×1 km` and `8×3 min` under Threshold interval
 
 ## Backward planner
 
-Use the owner's editable 10K progression as the worked example. Let D be the A race's local date.
+The planner in `api/src/modules/planning` builds a complete dated plan from the A race backward. It uses fixed rules and plain arithmetic, never AI. The aim is about 80% right. The athlete edits the rest. See README.md for the numbers.
 
-| Order in which Forma proposes sessions | Rule                                  | Example for Zagreb 10K on Sunday 11 April 2027               |
-| -------------------------------------- | ------------------------------------- | ------------------------------------------------------------ |
-| 1. Place the race                      | D                                     | 11 April                                                     |
-| 2. Place the most specific session     | D − 10 days                           | Thursday 1 April · 3 × 3 km at 10K pace with 4 min recovery  |
-| 3. Place its prerequisite              | 14 days before step 2, or D − 24 days | Thursday 18 March · 4 × 2 km at 10K pace with 3 min recovery |
+| File | Responsibility |
+| --- | --- |
+| `decisions.ts` | Answers from the principles that are on. The athlete's own approach decides, then Davis, Canova and Bakken. |
+| `paces.ts` | Percent of pace, controlled threshold and symbolic paces such as `@goal` or `@95% 10k` |
+| `progressions.ts` | Workouts per race and phase, with their sources |
+| `weeks.ts` | Phases, weekly kilometres and the workouts each week should have |
+| `schedule.ts` | The best weekdays for them, different from the week before. It only considers layouts that respect recovery. |
+| `place-workouts.ts`, `fill-week.ts`, `build-plan.ts` | Special block, easy days and the final days with their reasons |
+| `check-plan.ts` | Every rule or principle the finished plan misses |
 
-“Two weeks prior” means **before the 3 × 3 km workout** here. Configure this as a gap between sessions. If the owner means two weeks before the race, change the rule to D − 14 and expose the four-day gap for review.
+### Rules to keep
 
-### How suggestions work without AI
+1. Every full week has at least two workouts, or one workout and a race. Easy days around a race move workouts to other days. They never leave a week with one workout and no race.
+2. Workouts have no fixed weekdays. Recovery after each kind of day decides, then variety. A plan never breaks recovery. Only the athlete's own edits can, and **Check** then says so.
+3. Free text in a principle never changes a plan. Only its validated rule does. A changed rule applies to the next draft.
+4. A plan has at most one special block, after the race supportive phase, with at least three easy days after it.
+5. There is no easy long run for the 1500 m, 3K and 5K. The 10K uses threshold reps or a steady run instead, and keeps big endurance workouts in the race specific phase.
+6. Workouts keep symbolic paces, so new race times change coming days. Write the numbers into past days before the paces change.
+7. A rebuild keeps past days and edited days. Races come from the plan settings and are never edited as days.
+8. Missed principles, short plans and conflicts are named in **Check**. They never block the athlete.
+9. A draft never counts as the plan. Approval archives the previous one. Nothing is sent from the planner.
+10. Never spread easy kilometres evenly. The day after hard work stays short and the freshest days take the rest, as a double when one run would pass the longest easy run. Strides and hill sprints count within that run.
+11. An athlete's edit changes only that day. A change of reps or distance keeps the workout's name, reason and source.
 
-1. Load phases, dates, availability, A/B/C races, rules and recent actuals. Use local calendar days. Show full weeks plus leftover days. A 14-week calendar ending on race Sunday contains 98 dates including race day.
-2. Keep the written principle beside its settings. A `raceProgression` rule carries race distance, final template ID, lead days, predecessor ID and gap days. A `raceWeek` rule can let a hard B race replace a similar effort. Free text alone never triggers scheduling.
-3. Place the most specific workout first, then its predecessors, walking backward toward the block start. Filter library candidates by phase, purpose, explicit recovery and workload limits. Prefer previously completed comparable sessions. Never invent training limits.
-4. Protect races, completed activities, manual edits and locked dates. Offer an earlier free slot only inside the rule's allowed window. For conflicting rules, missing history or insufficient time, explain the gap and leave the decision open. Never squeeze missed sessions together.
-5. Mark later workouts conditional while a prerequisite is still ahead. Once its date passes, check the matched activity and feedback. If only three of four reps were completed, or the evidence is missing, ask the athlete before advancing.
-6. Show date, steps, why, supporting results and conflicts. For example, “4 × 2 km gives 8 km at 10K pace, 14 days before the 9 km session.” Save the original proposal, rule revisions, supporting IDs and response in `decision`.
-7. Move from `proposed` to `planned` on acceptance. Record edits, `declined` or `skipped` with reasons. Derive full or partial completion from actuals. Preview changes before saving and update existing proposals by race, rule and progression step. Preserve declined choices. Delivery has its own status.
+Plans have two models. `TrainingPlan` has a state (draft, approved or archived), a revision and the settings: races, goal time, times the athlete can run now and weekly kilometres. Older plans still hold workout days, which are ignored. `PlanDay` is one day, or one part of a special block or a day with an evening run. They replace the proposed TrainingBlock and Race for now. PlannedSession remains the record of what was sent.
+
+Left out until requested: marathon plans, double threshold days, comparing planned with completed runs, changing a plan from how workouts went, and sending more than today's workout.
 
 ## Garmin integration
 

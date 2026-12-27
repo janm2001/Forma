@@ -5,35 +5,13 @@ import { useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { confirmLeave, useUnsavedWarning } from "@/shared/unsaved";
 import { sourceLabels, state } from "./format";
 import { PrincipleForm } from "./principle-form";
 import styles from "./principles.module.css";
 import { useJournal } from "./queries";
 
 const link = (key: string) => `/principles?item=${key}`;
-const leave = () => window.confirm("Leave without saving your changes?");
-
-/** Asks before a reload or a link discards unsaved text. */
-function useUnsavedWarning(dirty: boolean, onLeave: () => void) {
-  useEffect(() => {
-    if (!dirty) return;
-    const unload = (event: BeforeUnloadEvent) => event.preventDefault();
-    function click(event: MouseEvent) {
-      const anchor = (event.target as Element).closest?.<HTMLAnchorElement>("a[href]");
-      if (!anchor || anchor.target === "_blank") return;
-      if (event.metaKey || event.ctrlKey || event.shiftKey || event.button) return;
-      if (leave()) return onLeave();
-      event.preventDefault();
-      event.stopPropagation();
-    }
-    window.addEventListener("beforeunload", unload);
-    window.addEventListener("click", click, true);
-    return () => {
-      window.removeEventListener("beforeunload", unload);
-      window.removeEventListener("click", click, true);
-    };
-  }, [dirty, onLeave]);
-}
 
 const blank = (key: string): JournalEntry => ({
   key,
@@ -139,7 +117,7 @@ export function Principles({ item }: { item?: string }) {
         <select
           value={current}
           onChange={(event) => {
-            if (dirty && !leave()) return;
+            if (dirty && !confirmLeave()) return;
             setDirty(false);
             router.push(link(event.target.value), { scroll: false });
           }}
