@@ -136,6 +136,7 @@ The planner in `api/src/modules/planning` builds a complete dated plan from the 
 | `weeks.ts` | Phases, weekly kilometres and the workouts each week should have |
 | `schedule.ts` | The best weekdays for them, different from the week before. It only considers layouts that respect recovery. |
 | `place-workouts.ts`, `fill-week.ts`, `build-plan.ts` | Special block, easy days and the final days with their reasons |
+| `settings.service.ts`, `recent-km.ts` | Weekly kilometres, cross-training and race times from Settings, and what the imported runs show |
 | `check-plan.ts` | Every rule or principle the finished plan misses |
 
 ### Rules to keep
@@ -154,8 +155,9 @@ The planner in `api/src/modules/planning` builds a complete dated plan from the 
 12. In the race supportive phase of 1500 m, 3K and 5K, every week trains both sides of race pace: one workout slower and one faster, next to threshold. Hills take turns with the fast reps. A race replaces the workout on its own side. Never let threshold push out the speed.
 13. Threshold plus, threshold reps followed by short fast reps, is a threshold day with the recovery of a hard workout.
 14. Only the A race comes from a list, because it needs its own workouts. B and C races can have any distance or time. A race up to 800 m needs the recovery of a hard workout.
+15. Cross-training is off unless the athlete asks for it. It replaces easy runs with the same time, first after hard work, and never a workout, the day before a race or the last week. The replaced kilometres never move to other days.
 
-Plans have two models. `TrainingPlan` has a state (draft, approved or archived), a revision and the settings: races, goal time, times the athlete can run now and weekly kilometres. Older plans still hold workout days, which are ignored. `PlanDay` is one day, or one part of a special block or a day with an evening run. They replace the proposed TrainingBlock and Race for now. PlannedSession remains the record of what was sent.
+Plans have two models. `TrainingPlan` has a state (draft, approved or archived), a revision and the settings: races, goal time, times the athlete can run now and weekly kilometres. Older plans still hold workout days, which are ignored. `PlanDay` is one day, or one part of a special block or a day with an evening run. They replace the proposed TrainingBlock and Race for now. `TrainingSettings` is one row with the weekly kilometres, cross-training and the times the athlete can run now. The plan form and Settings both save it, and a plan keeps its own copy. PlannedSession remains the record of what was sent.
 
 Left out until requested: marathon plans, double threshold days, comparing planned with completed runs, changing a plan from how workouts went, and sending more than today's workout.
 
@@ -172,6 +174,8 @@ Keep reading and publishing independent. The capability check below is based on 
 
 ### Import and reconciliation
 
+- The Garmin Personal API leaves notes out. Read them from Intervals.icu, matched by Garmin activity ID, and only fill in empty ones.
+- A treadmill distance is an estimate. `activities/treadmill.ts` corrects it from the pace in the notes, or from a distance corrected in Garmin, when a run is read. Never write the correction into SourceLap.
 - Allow overlapping date ranges. Upsert on Garmin ID and check the file hash across upload paths. Confirm uncertain matches using sport, start and duration. Keep unplanned activities. Never merge by date alone.
 - Decode laps in order. Auto Lap, manual splits and workout steps can differ. Use reliable step information where available. Mark uncertain intervals `unknown` and allow corrections. Keep summary-only runs if laps are missing.
 - Write the activity and intervals in one short transaction. On retry preserve corrections, RPE, notes and confirmed links. Never replace detailed reps with a summary.

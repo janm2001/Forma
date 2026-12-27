@@ -4,15 +4,27 @@ import {
   type PlannedRace,
   type Plans,
   plannedRaceSchema,
+  type TrainingSettings,
 } from "@forma/contracts";
 import { type ReactNode, useRef, useState } from "react";
 import { raceLabels } from "@/features/principles";
+import {
+  readTimes,
+  readWeeks,
+  TimeField,
+  TimesFields,
+  timeTexts,
+  useRefreshSettings,
+  useSettings,
+  WeekFields,
+  weekTexts,
+} from "@/features/settings";
+import { formatTime, readTime } from "@/shared/race-time";
 import { confirmLeave, useUnsavedWarning } from "@/shared/unsaved";
 import { buildDraft } from "./actions";
-import { addDays, formatTime, lengthText, readLength, readTime, weekday } from "./format";
+import { addDays, lengthText, readLength, weekday } from "./format";
 import styles from "./planner.module.css";
 import { usePlanChange } from "./queries";
-import { readTimes, TimeField, TimesFields, timeTexts } from "./times-fields";
 
 /** A B or C race while it is typed. The length can be anything, such as 800 m or 1 h. */
 interface Other extends Omit<OtherRace, "length"> {
@@ -32,8 +44,6 @@ const suggestions = [
   "Half",
   "Marathon",
 ];
-const kmText = (km?: number) => (km ? String(km) : "");
-const readKm = (text: string) => (/^\d{2,3}$/.test(text.trim()) ? Number(text) : undefined);
 
 function RaceFields<R extends { name: string; localDate: string }>({
   race,
@@ -91,8 +101,19 @@ function LengthField({ value, onChange }: { value: string; onChange: (value: str
   );
 }
 
+interface SetupProps {
+  plans: Plans;
+  onDone: () => void;
+}
+/** Waits for the weeks and race times from Settings. Without them, the form starts from the last plan. */
+export function SetupForm(props: SetupProps) {
+  const { data, isPending } = useSettings();
+  if (isPending) return <p className={styles.empty}>Loading your settings…</p>;
+  return <Setup {...props} saved={data?.values} />;
+}
+
 /** Asks for everything a plan needs. A new draft keeps past days and days that were changed. */
-export function SetupForm({ plans, onDone }: { plans: Plans; onDone: () => void }) {
+function Setup({ plans, saved, onDone }: SetupProps & { saved?: TrainingSettings | null }) {
   const current = plans.draft ?? plans.approved;
   const settings = current?.settings;
   const isOver = settings?.races.every(({ localDate }) => localDate < plans.localDate);
@@ -111,10 +132,10 @@ export function SetupForm({ plans, onDone }: { plans: Plans; onDone: () => void 
   const [goalTime, setGoalTime] = useState(
     settings && !isOver ? formatTime(settings.goalTimeS) : "",
   );
-  const [times, setTimes] = useState(() => timeTexts(settings?.timesS));
+  const [times, setTimes] = useState(() => timeTexts((saved ?? settings)?.timesS));
   const { recent, localDate: today } = plans;
-  const [now, setNow] = useState(kmText(settings?.currentWeekKm ?? recent?.averageWeekKm));
-  const [highest, setHighest] = useState(kmText(settings?.highestWeekKm ?? recent?.highestWeekKm));
+  const [weeks, setWeeks] = useState(() => weekTexts(saved ?? settings));
+  const refreshSettings = useRefreshSettings();
   // Plans start on a Monday, unless the athlete chooses another day.
   const [startsOn, setStartsOn] = useState(
     settings && !isOver ? settings.startsOn : addDays(today, (7 - weekday(today)) % 7),
@@ -130,10 +151,9 @@ export function SetupForm({ plans, onDone }: { plans: Plans; onDone: () => void 
 
   function build() {
     const goalTimeS = readTime(goalTime);
-    const [currentWeekKm, highestWeekKm] = [readKm(now), readKm(highest)];
+    const training = readWeeks(weeks);
     if (!goalTimeS) return setProblem("Enter the goal time of your A race.");
-    if (!currentWeekKm || !highestWeekKm)
-      return setProblem("Enter your km a week now and the most you want to run.");
+    if (!training) return setProblem("Enter your km a week now and the most you want to run.");
     const races = others.flatMap(({ id: _, length: text, ...race }) => {
       const length = readLength(text);
       return length ? { ...race, length } : [];
@@ -147,12 +167,12 @@ export function SetupForm({ plans, onDone }: { plans: Plans; onDone: () => void 
           races: [goal, ...races],
           goalTimeS,
           timesS: readTimes(times),
-          currentWeekKm,
-          highestWeekKm,
+          ...training,
           startsOn,
         }),
       () => {
         setDirty(false);
+        void refreshSettings();
         onDone();
       },
     );
@@ -263,29 +283,7 @@ export function SetupForm({ plans, onDone }: { plans: Plans; onDone: () => void 
             {recent.highestWeekKm} km in your highest week of the last 12.
           </p>
         )}
-        <div className={styles.fields}>
-          <label className={styles.field}>
-            Km a week now
-            <input
-              inputMode="numeric"
-              autoComplete="off"
-              required
-              value={now}
-              aria-invalid={!!now.trim() && !readKm(now)}
-              onChange={(event) => setNow(event.target.value)}
-            />
-          </label>
-          <label className={styles.field}>
-            Most km a week
-            <input
-              inputMode="numeric"
-              autoComplete="off"
-              required
-              value={highest}
-              aria-invalid={!!highest.trim() && !readKm(highest)}
-              onChange={(event) => setHighest(event.target.value)}
-            />
-          </label>
+        <WeekFields weeks={weeks} onChange={setWeeks}>
           <label className={styles.field}>
             First day
             <input
@@ -295,7 +293,7 @@ export function SetupForm({ plans, onDone }: { plans: Plans; onDone: () => void 
               onChange={(event) => setStartsOn(event.target.value)}
             />
           </label>
-        </div>
+        </WeekFields>
       </fieldset>
       <div className={styles.foot}>
         <div role="status">

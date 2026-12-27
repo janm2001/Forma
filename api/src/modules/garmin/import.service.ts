@@ -13,6 +13,7 @@ import { intentFromName, interpret } from "../activities/interpret";
 import { Database } from "../database/database";
 import { storageFailure } from "../database/failure";
 import { todayInZagreb } from "../intervals/calendar";
+import { IntervalsService } from "../intervals/intervals.service";
 import { offset } from "../intervals/overview";
 import { decodeActivity } from "./fit";
 import { type GarminActivity, GarminService } from "./garmin.service";
@@ -37,6 +38,7 @@ export class GarminImport {
   private running = false;
   constructor(
     @Inject(GarminService) private readonly garmin: GarminService,
+    @Inject(IntervalsService) private readonly intervals: IntervalsService,
     @Inject(Database) private readonly database: Database,
   ) {}
 
@@ -62,13 +64,18 @@ export class GarminImport {
     await db.garminAccount.count();
     const end = todayInZagreb();
     const start = offset(end, -89);
-    const found = await this.garmin.runs(start, end);
+    // Without Intervals.icu the runs still come in, only without their notes.
+    const [found, notes] = await Promise.all([
+      this.garmin.runs(start, end),
+      this.intervals.notes(start, end),
+    ]);
     const result: ImportResult = {
       start,
       end,
       imported: 0,
       existing: 0,
       summaryOnly: 0,
+      notes: 0,
       failed: 0,
       failures: [],
     };
@@ -87,7 +94,8 @@ export class GarminImport {
     const worker = async () => {
       for (let run = queue.shift(); run && !stopped; run = queue.shift()) {
         try {
-          await this.importRun(db, accounts.get(run.ownerId) ?? "", run, result);
+          const note = notes.get(String(run.activityId)) ?? null;
+          await this.importRun(db, accounts.get(run.ownerId) ?? "", run, note, result);
         } catch (error) {
           if (stopsImport(error)) {
             stopped = error;
@@ -117,6 +125,7 @@ export class GarminImport {
     db: Client,
     accountId: string,
     run: GarminActivity,
+    note: string | null,
     result: ImportResult,
   ) {
     const startedAt = new Date(`${run.startTimeGMT.replace(" ", "T")}Z`);
@@ -128,6 +137,14 @@ export class GarminImport {
     const externalId = String(run.activityId);
     const where = { accountId_externalId: { accountId, externalId } };
     const existing = await db.importedActivity.findUnique({ where });
+    if (existing && note) {
+      // Only an empty note is filled in. What the athlete wrote or removed in Forma stays.
+      const { count } = await db.importedActivity.updateMany({
+        where: { id: existing.id, notes: null },
+        data: { notes: note, revision: { increment: 1 } },
+      });
+      result.notes += count;
+    }
     if (existing?.detailState === "COMPLETE") {
       result.existing++;
       return;
@@ -177,6 +194,7 @@ export class GarminImport {
           intent: suggestedIntent,
           rpe: decoded?.rpe,
           surface,
+          notes: note,
           ...detail,
         },
         // Adding laps to an earlier summary keeps everything the athlete entered.
@@ -199,6 +217,7 @@ export class GarminImport {
         })),
       });
     });
+    if (!existing && note) result.notes++;
     if (laps.length) result.imported++;
     else result.summaryOnly++;
   }

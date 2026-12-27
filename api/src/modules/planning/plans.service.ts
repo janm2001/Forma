@@ -18,19 +18,14 @@ import {
   Injectable,
   NotFoundException,
 } from "@nestjs/common";
-import type {
-  PlanDay as DayRow,
-  Prisma,
-  PrismaClient,
-  TrainingPlan,
-} from "../../generated/prisma/client";
+import type { PlanDay as DayRow, Prisma, TrainingPlan } from "../../generated/prisma/client";
 import { Database } from "../database/database";
 import { todayInZagreb } from "../intervals/calendar";
-import { offset } from "../intervals/overview";
 import { buildPlan } from "./build-plan";
 import { checkPlan } from "./check-plan";
 import { planOptions } from "./options";
 import {
+  crossTitle,
   distanceOf,
   durationOf,
   easyPace,
@@ -43,7 +38,9 @@ import {
   resolveText,
 } from "./paces";
 import { PrinciplesService } from "./principles.service";
-import { metresOf, monday, type StoredDay } from "./weeks";
+import { recentKm } from "./recent-km";
+import { fromPlan, keepTimes } from "./settings.service";
+import { metresOf, type StoredDay } from "./weeks";
 
 type Row = TrainingPlan & { days: DayRow[] };
 const withDays = {
@@ -124,11 +121,18 @@ export class PlansService {
             .map((day) => (day.localDate < today ? freeze(day, before) : day))
         : [];
       const days = buildPlan(settings, principles, kept);
+      const values = fromPlan(settings);
       try {
         await db.$transaction([
           db.trainingPlan.deleteMany({ where: { state: "DRAFT" } }),
           db.trainingPlan.create({
             data: { settings, days: { createMany: { data: days.map(toRow) } } },
+          }),
+          // The plan form starts from Settings, so both keep the last answer.
+          db.trainingSettings.upsert({
+            where: { id: 1 },
+            create: { values },
+            update: { values, revision: { increment: 1 } },
           }),
         ]);
       } catch (error) {
@@ -169,9 +173,16 @@ export class PlansService {
           code: "unreadableWorkout",
           message: `${problem?.message ?? "Enter a workout."} Paces can be @3:20/km, @goal, @threshold, @10k or @95% 10k.`,
         });
-      const next = { text: planned, distanceM: distanceOf(steps, paces), edited: true };
+      const isCross = kind === "cross";
+      const distanceM = isCross ? 0 : distanceOf(steps, paces);
+      const next = { text: planned, distanceM, edited: true };
       // Other reps or kilometres leave it the same workout, with the same reason.
-      if (day.part === part && kind === day.kind && shapeOf(planned) === shapeOf(day.text)) {
+      if (
+        !isCross &&
+        day.part === part &&
+        kind === day.kind &&
+        shapeOf(planned) === shapeOf(day.text)
+      ) {
         const title = resized(day, nameWorkout(planned, steps), paces);
         return { days: [...others, { ...day, ...next, title }], dates };
       }
@@ -187,7 +198,9 @@ export class PlansService {
             ? day.title
             : kind === "rest"
               ? "Rest"
-              : (option?.title ?? nameWorkout(planned, steps)),
+              : isCross
+                ? crossTitle(settings.crossTraining.sport, durationOf(steps, paces))
+                : (option?.title ?? nameWorkout(planned, steps)),
         why: day.part === part ? "You changed this day." : "You added this run.",
         link: null,
         principleKeys: [],
@@ -227,7 +240,7 @@ export class PlansService {
         days: days.map((day) =>
           day.localDate < today
             ? freeze(day, settings)
-            : day.text
+            : day.text && day.kind !== "cross"
               ? {
                   ...day,
                   distanceM: distanceOf(
@@ -307,6 +320,8 @@ export class PlansService {
           data: { revision: { increment: 1 }, ...(settings && { settings }) },
         });
         if (!count) throw stale();
+        // Only new race times change the settings of a plan.
+        if (settings) await keepTimes(tx, settings);
         await tx.planDay.deleteMany({
           where: { planId: id, localDate: { in: dates.map((date) => new Date(date)) } },
         });
@@ -362,26 +377,5 @@ function present(row: Row, state: Plan["state"], principles: Principle[]): Plan 
     }),
     checks: checkPlan(days, settings, principles),
     options: planOptions(settings, principles),
-  };
-}
-
-/** Kilometres a week from imported runs. Only whole weeks count. */
-async function recentKm(db: PrismaClient, today: string): Promise<Plans["recent"]> {
-  const thisWeek = monday(today);
-  const weeks = 12;
-  const runs = await db.importedActivity.findMany({
-    where: { localDate: { gte: new Date(offset(thisWeek, -7 * weeks)), lt: new Date(thisWeek) } },
-    select: { localDate: true, distanceM: true },
-  });
-  if (!runs.length) return null;
-  const totals = Array<number>(weeks).fill(0);
-  for (const { localDate, distanceM } of runs) {
-    const ago = Math.ceil((Date.parse(thisWeek) - localDate.getTime()) / 86400000 / 7);
-    totals[ago - 1] = (totals[ago - 1] ?? 0) + (distanceM ?? 0) / 1000;
-  }
-  const lastFour = totals.slice(0, 4);
-  return {
-    averageWeekKm: Math.round(lastFour.reduce((sum, km) => sum + km, 0) / lastFour.length),
-    highestWeekKm: Math.round(Math.max(...totals)),
   };
 }

@@ -21,7 +21,7 @@ import {
   threshold,
   type Workout,
 } from "./progressions";
-import type { Recovery } from "./schedule";
+import { isEasyDay, type Recovery } from "./schedule";
 
 /** A day as it is stored. Paces and steps are calculated when the plan is read. */
 export type StoredDay = Omit<PlanDay, "resolvedText" | "steps" | "durationS" | "principles"> & {
@@ -283,7 +283,7 @@ export function layWeeks(context: PlanContext): PlanWeek[] {
   for (const week of weeks)
     for (let day = 0; day < 7; day++) {
       const [kept] = keptOn(offset(week.startsOn, day));
-      if (!kept || kept.kind === "easy" || kept.kind === "rest" || !week.slots.length) continue;
+      if (!kept || isEasyDay(kept.kind) || !week.slots.length) continue;
       const done = closest(week.slots, kept);
       week.slots = week.slots.filter((slot) => slot !== done);
     }

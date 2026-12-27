@@ -54,6 +54,15 @@ export const activitySummarySchema = z.object({
   rpe: z.int().nullable(),
   notes: z.string().nullable(),
   summaryOnly: z.boolean(),
+  // The watch only estimates a treadmill distance. This is what replaced the estimate.
+  treadmill: z
+    .object({
+      source: z.enum(["note", "garmin"]),
+      // The pace in the note can be for the whole run or for its reps.
+      of: z.enum(["run", "reps"]),
+      paceSPerKm: z.number(),
+    })
+    .nullable(),
   strides: z.int(),
   variationKey: z.string().nullable(),
   sets: z.array(
@@ -135,6 +144,8 @@ export const importResultSchema = z.object({
   imported: z.int(),
   existing: z.int(),
   summaryOnly: z.int(),
+  // Runs that got a note from Intervals.icu.
+  notes: z.int(),
   failed: z.int(),
   failures: z.array(z.object({ name: z.string(), localDate: z.string(), message: z.string() })),
 });

@@ -2,6 +2,7 @@
 
 import {
   type ActivityDetail,
+  type ActivitySummary,
   type Intent,
   intentSchema,
   type Segment,
@@ -93,6 +94,24 @@ function Laps({ segments, reps }: { segments: Segment[]; reps: number }) {
         </tbody>
       </table>
     </details>
+  );
+}
+
+/** Says where the distance of a treadmill run comes from, and how to correct it. */
+function TreadmillHint({ activity: { treadmill, sets } }: { activity: ActivitySummary }) {
+  const source = !treadmill
+    ? "The watch only estimates this distance."
+    : treadmill.source === "garmin"
+      ? "The laps follow the distance you set in Garmin."
+      : treadmill.of === "reps"
+        ? `Your note sets the reps to ${pace(treadmill.paceSPerKm)}.`
+        : `Your note sets this run to ${pace(treadmill.paceSPerKm)} on average.`;
+  return (
+    <small>
+      {source}{" "}
+      {treadmill?.source !== "note" &&
+        `Write your real average pace here, such as ${sets.length ? "3:20/km for the reps, or " : ""}avg 4:10/km for the whole run.`}
+    </small>
   );
 }
 
@@ -257,6 +276,7 @@ function Editor({
               value={notes}
               onChange={(event) => edit(setNotes)(event.target.value)}
             />
+            {surface === "treadmill" && <TreadmillHint activity={activity} />}
           </label>
         </div>
 

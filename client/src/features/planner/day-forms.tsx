@@ -120,7 +120,9 @@ export function EditForm({ plan, day, onDirty, onClose }: FormProps) {
             ? "This replaces both workouts of the special block."
             : kind === "rest"
               ? "This removes every run of the day."
-              : "This decides how many easy days should follow."}
+              : kind === "cross"
+                ? "Only the time counts, such as 45min easy. The sport comes from your plan."
+                : "This decides how many easy days should follow."}
         </small>
       </label>
       <FormFoot

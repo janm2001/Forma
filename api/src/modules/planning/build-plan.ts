@@ -3,6 +3,7 @@ import { easyDays, easyText, setDays } from "./fill-week";
 import { distanceOf, nameWorkout, readWorkout } from "./paces";
 import { placeWorkouts } from "./place-workouts";
 import type { Workout } from "./progressions";
+import { isEasyDay } from "./schedule";
 import { layWeeks, planContext, type StoredDay } from "./weeks";
 
 /** Race pace grows toward the race, so the steps are counted back from the last one. */
@@ -51,7 +52,7 @@ export function buildPlan(
 /** A phase that lost its hills to a race or a block gets hill sprints on an easy day. */
 function addShortHills(days: StoredDay[], { decide, paces }: ReturnType<typeof planContext>) {
   // Best between two easy days, and never the day after hard work when there is another one.
-  const quiet = (day?: StoredDay) => (day?.kind === "easy" || day?.kind === "rest" ? 1 : 0);
+  const quiet = (day?: StoredDay) => (day && isEasyDay(day.kind) ? 1 : 0);
   for (const phase of ["general", "supportive"] as const) {
     const decided = decide.training("hills", phase);
     if (!decided?.value) continue;

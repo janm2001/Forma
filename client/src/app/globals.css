@@ -58,6 +58,15 @@ button:hover,
 a:hover {
   color: var(--plot);
 }
+/* The native arrow sticks to the edge. This one keeps its distance, whatever the form around it. */
+body select:not([multiple]) {
+  appearance: none;
+  padding-right: 36px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8' fill='none' stroke='%23838790' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m1.5 1.5 4.5 4.5 4.5-4.5'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 13px center;
+  background-size: 12px 8px;
+}
 :focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 4px;

@@ -9,9 +9,9 @@ Use Node.js 24 LTS with npm. Open a terminal in the extracted Forma folder besid
 1. Run `npm ci` once. The root lockfile covers all three workspaces.
 2. For the optional Intervals.icu check, copy `api/.env.example` to `api/.env`. Leave an existing file in place. On macOS or Linux use `cp -n api/.env.example api/.env`. On Windows PowerShell use `if (!(Test-Path api/.env)) { Copy-Item api/.env.example api/.env }`.
 3. In a local editor, fill in `INTERVALS_API_KEY=` with the personal key from [Intervals.icu settings](https://intervals.icu/settings). Keep this file private. Never put the key in client code or a chat message.
-4. Start both apps with `npm run dev`. Wait for Nest to finish starting. Open [Overview](http://127.0.0.1:3000/). Use [Connections](http://127.0.0.1:3000/connections), the link icon beside the theme switch, to troubleshoot access. Stop with Ctrl+C. Restart after editing the environment file.
+4. Start both apps with `npm run dev`. Wait for Nest to finish starting. Open [Overview](http://127.0.0.1:3000/). Use [Connections](http://127.0.0.1:3000/connections), the link icon beside the theme switch, to troubleshoot access. The icon next to it opens [Settings](#settings). Stop with Ctrl+C. Restart after editing the environment file.
 
-The apps also start without an environment file. A missing key displays setup instructions. An **Online** indicator checks the local API only. **Profile access verified** means that Intervals.icu returned a recognizable athlete profile. A profile check does not verify calendar writes or watch delivery.
+The apps also start without an environment file. A missing key displays setup instructions. In Connections, **Running** checks the local API only. **Connected** means that the provider accepted your key and returned your profile. It does not verify calendar writes or watch delivery. The steps to add a key appear when one is missing or rejected.
 
 ## Overview and sync
 
@@ -60,7 +60,17 @@ Set `GARMIN_API_KEY` in `api/.env` to your [Garmin Connect Personal API](https:/
 - Reviewed workouts are grouped by effort and rep length. The number of reps and the recovery do not matter. A distance counts as time at 3:20/km: 45 s, 1 min and 400 m go together, then 3 min with 1 km, 5 to 8 min with 2 km, and 10 min with 3 km. Anything longer is its own group. 30 s reps stay apart from 1 min. Workouts that need review are listed one by one.
 - Strides after an easy run, warm-up, recovery and cool-down come from the laps. Only the main set counts toward pace and heart rate. A session with fewer completed reps than the watch prescribed counts as partial. A rep counts as completed from 95% of its length.
 - A session with reps opens with a pace graph. Each bar is a lap: width is time and height is average pace. Reps are red, the warm-up and cool-down are gray, recoveries are light gray, and the dashed line is the average rep pace. Hover, tap or use the arrow keys to read each bar. The full list of reps expands below it.
+- **Notes** come from Intervals.icu, because the Garmin API leaves them out. An import matches them by Garmin activity ID and only fills in empty notes. A note you wrote or removed in Forma stays that way.
+- **Treadmill runs** use the average pace in their notes, because the watch only estimates the distance. Write `3:20/km` for the reps of a workout, or `avg 4:10/km` for a whole run. In a workout, the pace corrects the reps or the whole run, whichever it is closer to. In other runs, a pace without “avg” is ignored when it is more than 15% away from the recorded one. Two different paces, or a progression such as `3:35 -> 3:26/km`, change nothing. Without a pace, the laps follow a distance you corrected in Garmin. The recorded laps are never changed, and Overview still shows the distance from Intervals.icu.
 - Open a session to edit its name, effort, surface, RPE and notes. These changes stay in Forma. The Personal API is read-only, so nothing is sent to Garmin Connect.
+
+## Settings
+
+Run `npm run migrate -w api`, restart Forma and open [Settings](http://127.0.0.1:3000/settings). It holds what the planner needs to know about your week. The plan form starts from the same values and saves them back, so there is one answer. Changing Settings never changes a plan. Build a new draft to use them.
+
+- **Times you can run now** set your training paces. One is enough. **New race times** in the planner saves them here too. The goal time belongs to the race, so it stays in the plan.
+- **Km a week now** and **Most km a week** are where a plan starts and the highest week it reaches.
+- **Cross-training** is off by default. One to three days a week replace an easy run with the same time on the bike, on the elliptical, swimming or aqua jogging. The days after hard work come first. Workouts, the day before a race and the last week stay. The kilometres of a replaced run are not moved to other days, so you run less.
 
 ## Coaching principles
 
@@ -107,10 +117,11 @@ The workouts come from John Davis’s [percentages for each race](https://runnin
 | Location                        | Responsibility                                                                   |
 | ------------------------------- | -------------------------------------------------------------------------------- |
 | client                          | Next.js App Router, CSS Modules, local Forma art and fonts, light and dark modes |
-| client/src/features/connections | Local health and shared sync status.    |
+| client/src/features/connections | Status of both providers and the local API |
 | client/src/features/workouts    | Editor, suggested names, preview chart, pace inputs and review                   |
 | client/src/features/library | Workout library, session history charts and run editor |
 | client/src/features/principles | Principles journal and rule editor |
+| client/src/features/settings | Weekly kilometres, cross-training and race times |
 | client/src/features/planner | Plan setup, calendar, day changes, paces and check list |
 | client/src/features/overview | Today, activity summaries and interactive Recharts graphs |
 | client/src/shared/sync.tsx | App-wide query cache, refresh and Zagreb date change |
@@ -157,9 +168,12 @@ If the API is offline, check whether another process is using port 3001. If Inte
 - `POST /api/garmin/check` and `POST /api/garmin/import` require `X-Forma-Action` set to `check` or `import`. Both only read from Garmin.
 - `GET /api/activities?range=recent|all` and `GET /api/activities/:id` require the refresh header. `PUT /api/activities/:id` and `POST /api/activities/intent` require `edit` and the current revision.
 - `GET /api/planning/principles` requires the refresh header. `PUT` and `DELETE /api/planning/principles/:key` require `edit`. The key is a UUID made by the client. A save needs the current revision, or 0 for a new principle.
+- `GET /api/planning/settings` requires the refresh header. `PUT` requires `edit` and the current revision, or 0 for the first save.
 - `GET /api/planning/plans` requires the refresh header and returns the draft, the approved plan and recent weekly kilometres. `POST /api/planning/plans/draft` builds a draft from the settings. `PUT /api/planning/plans/:id/days` changes a day, `POST …/:id/swap` swaps two days, `PUT …/:id/times` sets new race times and `DELETE …/:id` discards a draft. These require `edit`. `POST …/:id/approve` requires `approve`. Every change needs the current revision and returns the same response as the GET.
 
 ### Persistence and rollback
+
+The settings migration only adds the TrainingSettings table, which has one row. Dropping it loses your weekly kilometres, cross-training and race times. Each plan keeps its own copy.
 
 The plan migration only adds the TrainingPlan and PlanDay tables. Dropping them loses your plans and the days you changed. Workouts already sent stay in PlannedSession. A replaced plan is kept as archived.
 

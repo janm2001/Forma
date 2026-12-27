@@ -154,6 +154,15 @@ model CoachingPrinciple {
   updatedAt DateTime @updatedAt @db.Timestamptz(3)
 }
 
+// What the athlete wants from a training week. There is only one row.
+model TrainingSettings {
+  id        Int      @id @default(1)
+  revision  Int      @default(1)
+  // Weekly kilometres, cross-training and the times the athlete can run now.
+  values    Json     @db.JsonB
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+}
+
 enum PlanState {
   DRAFT
   APPROVED

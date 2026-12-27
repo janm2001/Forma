@@ -1,8 +1,24 @@
 "use client";
 
-import type { Connection, IntervalsSnapshot, Overview, Fitness } from "@forma/contracts";
-import { QueryClient, QueryClientProvider, useQuery, useQueryClient } from "@tanstack/react-query";
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import type {
+  Connection,
+  IntervalsSnapshot,
+  Overview,
+  Fitness,
+} from "@forma/contracts";
+import {
+  QueryClient,
+  QueryClientProvider,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useState,
+  type ReactNode,
+} from "react";
 import { usePathname } from "next/navigation";
 import styles from "./sync.module.css";
 
@@ -36,8 +52,9 @@ function useSection<K extends keyof Sections>(section: K, date: string) {
         cache: "no-store",
       }).catch(() => null);
       if (!response?.ok) throw new SyncError("offline");
-      const data: (Sections[K] & { status: "connected" }) | { status: Failure } =
-        await response.json();
+      const data:
+        | (Sections[K] & { status: "connected" })
+        | { status: Failure } = await response.json();
       if (data.status !== "connected") throw new SyncError(data.status);
       if (data.localDate !== date) throw new SyncError("unavailable");
       return data;
@@ -56,7 +73,10 @@ function useTrainingDate() {
       setDate(new Intl.DateTimeFormat("sv-SE", { timeZone: zone }).format(now));
       // Recheck hourly for clock changes and at the next local midnight.
       const remaining =
-        3600000 - now.getUTCMinutes() * 60000 - now.getSeconds() * 1000 - now.getMilliseconds();
+        3600000 -
+        now.getUTCMinutes() * 60000 -
+        now.getSeconds() * 1000 -
+        now.getMilliseconds();
       timer = setTimeout(update, remaining + 50);
     }
     update();
@@ -86,10 +106,8 @@ export function useSync() {
 }
 
 function LiveData({ children }: { children: ReactNode }) {
-  const pathname = usePathname();
   return (
     <SyncContext.Provider value={useLiveData()}>
-      {pathname !== "/" && <SyncIndicator />}
       {children}
     </SyncContext.Provider>
   );
@@ -124,7 +142,11 @@ export function SyncIndicator({ compact = false }: { compact?: boolean }) {
         {last > 0 &&
           ` ${failed ? "· Last sync " : ""}${new Date(last).toLocaleTimeString("en-GB", { timeZone: zone, hour: "2-digit", minute: "2-digit" })}`}
       </span>
-      <button type="button" onClick={() => void value.refresh()} disabled={pending}>
+      <button
+        type="button"
+        onClick={() => void value.refresh()}
+        disabled={pending}
+      >
         ↻ Refresh
       </button>
     </div>

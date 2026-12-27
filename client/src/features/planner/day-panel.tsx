@@ -2,13 +2,13 @@ import { lengthOf, type Plan, type PlanDay } from "@forma/contracts";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { formatPace, Steps, WorkoutChart } from "@/features/workouts";
+import { formatTime } from "@/shared/race-time";
 import { editDay } from "./actions";
 import { EditForm, SwapForm } from "./day-forms";
 import {
   amount,
   dayDate,
   dayTitle,
-  formatTime,
   headline,
   lengthText,
   openInWorkouts,
@@ -121,6 +121,7 @@ export function DayPanel({
   const { main, effort } = headline(day);
   const isBlock = kind === "block";
   const isEasy = kind === "easy";
+  const isCross = kind === "cross";
   const canChange = kind !== "race" && localDate >= today;
   const edited = parts.some((part) => part.edited);
   const status = edited ? "Changed by you" : plan.state === "DRAFT" ? "Draft" : "Planned";
@@ -151,7 +152,8 @@ export function DayPanel({
       ) : isEasy ? (
         second && <p className={styles.effort}>{size} in two runs</p>
       ) : (
-        kind !== "rest" && (
+        kind !== "rest" &&
+        !isCross && (
           <p className={styles.effort}>
             {!isBlock && effort && `${effort} · `}
             {size} with warm-up and cool-down{second && !isBlock && ", and an evening run"}
@@ -181,7 +183,8 @@ export function DayPanel({
               !isBlock &&
               parts.map(
                 (part) =>
-                  part.resolvedText && (
+                  part.resolvedText &&
+                  part.kind !== "cross" && (
                     <Link key={part.part} href={openInWorkouts(part)}>
                       Open {second && `${part.title} `}in Create workout ↗
                     </Link>

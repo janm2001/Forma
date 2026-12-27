@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import styles from "./navigation.module.css";
-import { menu, pages } from "./pages";
+import { menu, pages, tools } from "./pages";
 import { ThemeSwitch } from "./theme-switch";
 
 const icons = {
@@ -23,6 +23,7 @@ const icons = {
   ),
   "/planner": <path d="M3 5H21V21H3Z M7 3V7M17 3V7M3 10H21M8 15H11" />,
   "/principles": <path d="M12 6Q7 3 2 5V20Q7 18 12 21Q17 18 22 20V5Q17 3 12 6V21" />,
+  "/settings": <path d="M5 21V14M5 10V3M12 21V12M12 8V3M19 21V16M19 12V3M2 14H8M9 8H15M16 16H22" />,
   "/connections": (
     <path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7L12 5m2 6a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7L12 19" />
   ),
@@ -71,14 +72,17 @@ export function Navigation({ initialMode }: { initialMode: "light" | "dark" }) {
         ))}
       </nav>
       <div className={styles.tools}>
-        <Link
-          href={pages.connections.href}
-          aria-label={pages.connections.title}
-          title={pages.connections.title}
-          aria-current={pathname === pages.connections.href ? "page" : undefined}
-        >
-          <Icon href={pages.connections.href} />
-        </Link>
+        {tools.map(({ title, href }) => (
+          <Link
+            key={href}
+            href={href}
+            aria-label={title}
+            title={title}
+            aria-current={pathname === href ? "page" : undefined}
+          >
+            <Icon href={href} />
+          </Link>
+        ))}
         <ThemeSwitch initialMode={initialMode} />
       </div>
     </header>

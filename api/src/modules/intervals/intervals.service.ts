@@ -23,6 +23,12 @@ const profile = athlete.extend({
 });
 const connections = z.object({ garmin_training_connected: z.boolean() });
 const events = z.array(calendarEventSchema);
+const noted = z.array(
+  z.object({
+    external_id: z.union([z.string(), z.number()]).nullish(),
+    description: z.string().nullish(),
+  }),
+);
 type Connected = Extract<IntervalsSnapshot, { status: "connected" }>;
 
 type ReadResult<T> =
@@ -85,6 +91,21 @@ export class IntervalsService {
     return result.status === "connected"
       ? { status: result.status, ...fitness(today, result.value) }
       : result;
+  }
+
+  /** The notes on activities, by their Garmin ID. Garmin's own API leaves them out. */
+  async notes(oldest: string, newest: string): Promise<Map<string, string>> {
+    const result = await this.request(
+      `/activities?oldest=${oldest}&newest=${newest}&fields=external_id,description`,
+      noted,
+    );
+    const rows = result.status === "connected" ? result.value : [];
+    return new Map(
+      rows.flatMap(({ external_id, description }) => {
+        const text = description?.trim().slice(0, 4000);
+        return external_id && text ? [[String(external_id), text] as const] : [];
+      }),
+    );
   }
 
   async postRun(run: {

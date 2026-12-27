@@ -15,7 +15,7 @@
   height: 7px;
   border-radius: 50%;
   margin-right: 8px;
-  background: #45ac85;
+  background: var(--good);
 }
 .sync span[data-failed="true"]::before {
   background: var(--accent);

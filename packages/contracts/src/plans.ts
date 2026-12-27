@@ -1,31 +1,23 @@
 import { z } from "zod";
-import { phaseSchema, planRaceSchema } from "./principles";
+import { phaseSchema } from "./principles";
+import { paceRaceSchema, plannedRaceSchema, raceDistanceM, raceTimesSchema } from "./races";
+import {
+  crossTrainingSchema,
+  highestBelowNow,
+  noCrossTraining,
+  recentKmSchema,
+  weeklyKmSchema,
+} from "./settings";
 import { stepsSchema } from "./workouts";
 
-// There is no marathon planner yet.
-export const plannedRaceSchema = planRaceSchema.exclude(["marathon"]);
-export type PlannedRace = z.infer<typeof plannedRaceSchema>;
-/** Races whose pace a workout can use, from the shortest to the longest. */
-export const paceRaceSchema = z.enum(["800m", ...plannedRaceSchema.options]);
-export type PaceRace = z.infer<typeof paceRaceSchema>;
-export const raceDistanceM: Record<PaceRace, number> = {
-  "800m": 800,
-  "1500m": 1500,
-  "3k": 3000,
-  "5k": 5000,
-  "10k": 10000,
-  half: 21097.5,
-};
 export const prioritySchema = z.enum(["A", "B", "C"]);
 export type Priority = z.infer<typeof prioritySchema>;
 const timeS = z.int().min(180).max(14400);
 // Missing distances are calculated from the ones that are set. 800 m alone says too little.
-const timesSchema = z
-  .partialRecord(paceRaceSchema, z.int().min(90).max(14400))
-  .refine(
-    (times) => plannedRaceSchema.options.some((race) => times[race]),
-    "Add at least one time you can run now, from 1500 m to the half marathon.",
-  );
+const timesSchema = raceTimesSchema.refine(
+  (times) => plannedRaceSchema.options.some((race) => times[race]),
+  "Add at least one time you can run now, from 1500 m to the half marathon.",
+);
 // Some races have a distance, others a time, such as a one hour race.
 const raceLengthSchema = z.union([
   z.strictObject({ distanceM: z.number().min(60).max(200000) }),
@@ -55,7 +47,6 @@ export type OtherRace = Exclude<PlannedRaceEntry, GoalRace>;
 export const lengthOf = (entry: PlannedRaceEntry): RaceLength =>
   entry.priority === "A" ? { distanceM: raceDistanceM[entry.race] } : entry.length;
 
-const weeklyKm = z.int().min(20).max(250);
 const days = (from: string, to: string) => (Date.parse(to) - Date.parse(from)) / 86400000;
 export const planSettingsSchema = z
   // Older plans also stored workout days. They are ignored.
@@ -63,8 +54,10 @@ export const planSettingsSchema = z
     races: z.array(plannedRaceEntrySchema).min(1).max(12),
     goalTimeS: timeS,
     timesS: timesSchema,
-    currentWeekKm: weeklyKm,
-    highestWeekKm: weeklyKm,
+    currentWeekKm: weeklyKmSchema,
+    highestWeekKm: weeklyKmSchema,
+    // Older plans have none.
+    crossTraining: crossTrainingSchema.default(noCrossTraining),
     startsOn: z.iso.date(),
   })
   .superRefine(({ races, startsOn, currentWeekKm, highestWeekKm }, context) => {
@@ -79,13 +72,14 @@ export const planSettingsSchema = z
     const length = days(startsOn, goal.localDate);
     if (length < 27) fail("A plan needs at least 4 weeks before the A race.");
     if (length > 364) fail("A plan can be at most a year long.");
-    if (highestWeekKm < currentWeekKm) fail("The highest week can’t be below your km a week now.");
+    if (highestWeekKm < currentWeekKm) fail(highestBelowNow);
   });
 export type PlanSettings = z.infer<typeof planSettingsSchema>;
 
 export const dayKindSchema = z.enum([
   "easy",
   "rest",
+  "cross",
   "threshold",
   "steady",
   "workout",
@@ -146,7 +140,7 @@ export const plansSchema = z.object({
   draft: planSchema.nullable(),
   approved: planSchema.nullable(),
   // Weekly distance from imported runs, to fill in the form.
-  recent: z.object({ averageWeekKm: z.int(), highestWeekKm: z.int() }).nullable(),
+  recent: recentKmSchema.nullable(),
 });
 export type Plans = z.infer<typeof plansSchema>;
 

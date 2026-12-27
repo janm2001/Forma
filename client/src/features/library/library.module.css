@@ -8,8 +8,7 @@
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
 }
-.library :where(a),
-.provider a {
+.library :where(a) {
   text-decoration: none;
 }
 .library :where(a:hover) {
@@ -82,8 +81,7 @@
 .entry input::placeholder {
   color: var(--muted);
 }
-.importBar,
-.provider {
+.importBar {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -93,17 +91,12 @@
   padding: 10px 0;
   font-size: 15px;
 }
-.importBar button,
-.provider button {
+.importBar button {
   white-space: nowrap;
 }
 .importBar ul {
   margin: 6px 0;
   padding-left: 20px;
-}
-.provider {
-  padding: 26px 0;
-  border-bottom: 1px solid var(--line);
 }
 .tabs {
   display: flex;
@@ -239,6 +232,20 @@
   flex-shrink: 0;
   text-align: right;
 }
+.controls {
+  display: grid;
+  justify-items: end;
+  gap: 10px;
+}
+.check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.check input {
+  flex-shrink: 0;
+  margin: 0;
+}
 .library select,
 .fields :is(input, textarea) {
   color: var(--ink);
@@ -246,8 +253,9 @@
   border: 1px solid var(--secondary);
   border-radius: 6px;
   font: inherit;
-  min-height: 40px;
-  padding: 6px 10px;
+  min-height: 44px;
+  padding-block: 8px;
+  padding-left: 14px;
 }
 .library [aria-invalid="true"] {
   border-color: var(--accent);
@@ -307,6 +315,11 @@
 }
 .notes {
   grid-column: 1 / -1;
+}
+.fields small {
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 400;
 }
 .repSummary {
   display: flex;
@@ -503,7 +516,10 @@
   }
   .heading > div {
     text-align: left;
-    padding-top: 8px;
+    padding-top: 14px;
+  }
+  .controls {
+    justify-items: start;
   }
   .wide {
     display: none;

@@ -62,11 +62,16 @@ export class ActivitiesService {
   }
 
   async save(id: string, { revision, notes, ...edit }: ActivityEdit): Promise<ActivityDetail> {
-    await this.find(id);
+    const before = await this.find(id);
     const claimed = await this.database.run((db) =>
       db.importedActivity.updateMany({
         where: { id, revision },
-        data: { ...edit, notes: notes || null, revision: { increment: 1 } },
+        data: {
+          ...edit,
+          // Empty means removed here, so an import doesn't bring the note back.
+          notes: notes || (before.notes === null ? null : ""),
+          revision: { increment: 1 },
+        },
       }),
     );
     if (!claimed.count) throw stale();

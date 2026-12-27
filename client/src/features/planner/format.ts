@@ -1,12 +1,12 @@
 import {
   type DayKind,
   lengthOf,
-  type PaceRace,
   type Plan,
   type PlanDay,
   type RaceLength,
   raceDistanceM,
 } from "@forma/contracts";
+import { formatTime, readTime } from "@/shared/race-time";
 
 const date = (options: Intl.DateTimeFormatOptions) => {
   const format = new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", ...options });
@@ -25,9 +25,14 @@ export const weekday = (day: string) => (new Date(day).getUTCDay() + 6) % 7;
 export const monday = (day: string) => addDays(day, -weekday(day));
 export const weekdays = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
+/** Easy runs, cross-training and rest days let the athlete recover. */
+export const isEasyDay = ({ kind }: Pick<PlanDay, "kind">) =>
+  kind === "easy" || kind === "cross" || kind === "rest";
+
 /** What the athlete can choose when changing a day. It sets the easy days that follow. */
 export const kindLabels = {
   easy: "Easy run",
+  cross: "Cross-training",
   threshold: "Threshold",
   steady: "Steady run",
   workout: "Other workout",
@@ -97,6 +102,11 @@ export function calendarLabel(
     };
   }
   if (day.kind === "block") return { main: "Block", effort: "2 workouts" };
+  if (day.kind === "cross") {
+    // Bike 45 min.
+    const [, sport = "", time = ""] = /^(.+?) (\d+ min)$/.exec(day.title) ?? [];
+    return { main: time, effort: second ? `${sport} + ${amount([second], unit)}` : sport };
+  }
   if (day.kind === "easy") {
     const extra = /strides|hill sprints/.exec(day.title)?.[0];
     const name = day.title.startsWith("Long") ? "Long easy" : "Easy";
@@ -162,28 +172,6 @@ export function stepsOf({ kind, text }: Pick<PlanDay, "kind" | "text">): Step[] 
   return found.length > 2 ? [] : steps;
 }
 
-/** Reads 31:55 or 1:09:30 as seconds. */
-export function readTime(text: string) {
-  const match = /^(?:(\d):)?(\d{1,2}):([0-5]\d)$/.exec(text.trim());
-  if (!match) return undefined;
-  const [, hours = "0", minutes, seconds] = match;
-  return Number(hours) * 3600 + Number(minutes) * 60 + Number(seconds);
-}
-export function formatTime(seconds: number) {
-  const pad = (value: number) => String(value).padStart(2, "0");
-  const hours = Math.floor(seconds / 3600);
-  const minutes = Math.floor((seconds % 3600) / 60);
-  return `${hours ? `${hours}:${pad(minutes)}` : minutes}:${pad(seconds % 60)}`;
-}
-
-export const paceLabels: Record<PaceRace, string> = {
-  "800m": "800 m",
-  "1500m": "1500 m",
-  "3k": "3K",
-  "5k": "5K",
-  "10k": "10K",
-  half: "Half marathon",
-};
 const mileM = 1609.344;
 const named: [number, string][] = [
   [mileM, "Mile"],

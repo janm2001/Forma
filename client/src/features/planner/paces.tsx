@@ -1,12 +1,18 @@
 import { type Plan, paceRaceSchema } from "@forma/contracts";
 import { useState } from "react";
+import {
+  readTimes,
+  TimeField,
+  TimesFields,
+  timeTexts,
+  useRefreshSettings,
+} from "@/features/settings";
 import { formatPace } from "@/features/workouts";
+import { formatTime, paceLabels, readTime } from "@/shared/race-time";
 import { useUnsavedWarning } from "@/shared/unsaved";
 import { editTimes } from "./actions";
-import { formatTime, paceLabels, readTime } from "./format";
 import styles from "./planner.module.css";
 import { usePlanChange } from "./queries";
-import { readTimes, TimeField, TimesFields, timeTexts } from "./times-fields";
 
 /** The paces behind the plan. New times change every coming workout. */
 export function Paces({ plan }: { plan: Plan }) {
@@ -55,6 +61,7 @@ function TimesForm({ plan, onClose }: { plan: Plan; onClose: () => void }) {
   const [discard] = useState(() => () => setDirty(false));
   useUnsavedWarning(dirty, discard);
   const { pending, error, run } = usePlanChange();
+  const refreshSettings = useRefreshSettings();
   return (
     <form
       onChange={() => setDirty(true)}
@@ -64,10 +71,19 @@ function TimesForm({ plan, onClose }: { plan: Plan; onClose: () => void }) {
         const goalTimeS = readTime(goalTime);
         if (marked || !goalTimeS) return marked?.focus();
         const timesS = readTimes(times);
-        run(() => editTimes(plan.id, { revision: plan.revision, timesS, goalTimeS }), onClose);
+        run(
+          () => editTimes(plan.id, { revision: plan.revision, timesS, goalTimeS }),
+          () => {
+            void refreshSettings();
+            onClose();
+          },
+        );
       }}
     >
-      <p>Every coming workout gets new paces. Past days stay as they were.</p>
+      <p>
+        Every coming workout gets new paces. Past days stay as they were. Settings keeps these times
+        too.
+      </p>
       <div className={styles.fields}>
         <TimeField label="Goal time" value={goalTime} required onChange={setGoalTime} />
         <TimesFields times={times} onChange={setTimes} />
