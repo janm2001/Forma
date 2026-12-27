@@ -1,6 +1,6 @@
 .fields {
   display: grid;
-  grid-template-columns: 2fr 1.2fr 1fr 1fr;
+  grid-template-columns: 2fr 1.2fr repeat(3, 1fr);
   gap: 16px;
   padding: 22px 0;
 }
@@ -101,7 +101,7 @@
 }
 @media (max-width: 960px) {
   .fields {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .fields label:first-child {
     grid-column: 1 / -1;

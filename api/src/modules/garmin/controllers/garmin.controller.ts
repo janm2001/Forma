@@ -29,8 +29,8 @@ export class GarminController {
   @Action("import")
   @HttpCode(200)
   @Header("Cache-Control", "no-store")
-  import(@Body(importRequest) { range }: ImportRequest) {
-    return this.importer.start(range);
+  import(@Body(importRequest) request: ImportRequest) {
+    return this.importer.start(request);
   }
 
   @Get("import")

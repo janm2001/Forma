@@ -1,7 +1,18 @@
 import { createHash } from "node:crypto";
 import { setTimeout as pause } from "node:timers/promises";
-import { type ImportRange, type ImportStatus, isImporting, type RaceTimes } from "@forma/contracts";
-import { HttpException, Inject, Injectable, type OnModuleDestroy } from "@nestjs/common";
+import {
+  type ImportRequest,
+  type ImportStatus,
+  isImporting,
+  type RaceTimes,
+} from "@forma/contracts";
+import {
+  HttpException,
+  Inject,
+  Injectable,
+  NotFoundException,
+  type OnModuleDestroy,
+} from "@nestjs/common";
 import { dateInZagreb, offset, todayInZagreb } from "../../../common/dates";
 import type { PrismaClient } from "../../../generated/prisma/client";
 import { bestTimes } from "../../activities/races/best-times";
@@ -15,16 +26,32 @@ import { storeRun } from "../import/store-run";
 import { type GarminActivity, GarminService, garminPage } from "./garmin.service";
 
 const parallelReads = 4;
-// Days before today. Runs older than a year are never read.
-const daysBack: Record<ImportRange, number> = { recent: 89, year: 364 };
+// Days before today. Older runs are only read for a past block.
+const daysBack = { recent: 89, year: 364 };
 // A connection that is down should not turn a whole year into summaries.
 const mostInARow = 8;
 
-/** What every run of one import needs. */
-interface Pull {
-  db: PrismaClient;
+interface Dates {
   start: string;
   end: string;
+}
+async function datesOf(db: PrismaClient, request: ImportRequest): Promise<Dates> {
+  const today = todayInZagreb();
+  if (request.range !== "block")
+    return { start: offset(today, -daysBack[request.range]), end: today };
+  const block = await db.trainingBlock.findUnique({ where: { id: request.blockId } });
+  if (!block)
+    throw new NotFoundException({ code: "missingBlock", message: "This block was not found." });
+  const raceOn = block.raceOn.toISOString().slice(0, 10);
+  return {
+    start: block.startsOn.toISOString().slice(0, 10),
+    end: [raceOn, today].sort()[0] ?? today,
+  };
+}
+
+/** What every run of one import needs. */
+interface Pull extends Dates {
+  db: PrismaClient;
   bests: RaceTimes;
   signal: AbortSignal;
   // Runs in a row that Garmin gave no original for.
@@ -49,22 +76,24 @@ export class GarminImport implements OnModuleDestroy {
   }
 
   /** Starts an import and answers at once. A year of runs takes minutes. */
-  async start(range: ImportRange): Promise<ImportStatus> {
+  async start(request: ImportRequest): Promise<ImportStatus> {
     if (isImporting(this.status)) return this.status;
     const db = this.database.client;
     if (!db) throw storageFailure();
     const stopping = new AbortController();
     this.stopping = stopping;
-    const status = blankStatus(range, "listing");
+    const status = blankStatus(request.range, "listing");
     this.status = status;
+    let dates: Dates;
     try {
       // Fail on a missing table or database before contacting Garmin.
       await db.garminAccount.count();
+      dates = await datesOf(db, request);
     } catch (error) {
-      this.status = blankStatus(range, "idle");
-      throw storageFailure(error);
+      this.status = blankStatus(request.range, "idle");
+      throw error instanceof HttpException ? error : storageFailure(error);
     }
-    void this.pull(db, range, stopping.signal).then(
+    void this.pull(db, dates, stopping.signal).then(
       () => {
         status.state = "done";
       },
@@ -108,10 +137,8 @@ export class GarminImport implements OnModuleDestroy {
     return work();
   }
 
-  private async pull(db: PrismaClient, range: ImportRange, signal: AbortSignal) {
+  private async pull(db: PrismaClient, { start, end }: Dates, signal: AbortSignal) {
     const { status } = this;
-    const end = todayInZagreb();
-    const start = offset(end, -daysBack[range]);
     const pull: Pull = { db, start, end, signal, bests: await bestTimes(db), unavailable: 0 };
     const found: GarminActivity[] = [];
     for (;;) {
@@ -137,7 +164,8 @@ export class GarminImport implements OnModuleDestroy {
     // One page after the other, from the newest run back.
     for (let i = 0; i < runs.length; i += garminPage)
       await this.savePage(pull, runs.slice(i, i + garminPage), accounts);
-    if (!status.failures.length)
+    // The import of an old block says nothing about the newest runs.
+    if (!status.failures.length && status.range !== "block")
       await db.garminAccount.updateMany({
         where: { id: { in: Array.from(accounts.values()) } },
         data: { lastSuccessfulPullAt: new Date() },

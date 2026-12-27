@@ -1,7 +1,7 @@
-import { type ActivitySummary, intentSchema, surfaceSchema } from "@forma/contracts";
+import { type ActivitySummary, intentSchema, ratingSchema, surfaceSchema } from "@forma/contracts";
 import { type UseFormReturn, useWatch } from "react-hook-form";
 import type { RunFormValues } from "../../schemas/run-form";
-import { intentLabels, surfaceLabels } from "../../utils/format";
+import { intentLabels, ratingLabels, surfaceLabels } from "../../utils/format";
 import shared from "../library.module.css";
 import styles from "./activity-editor.module.css";
 import { TreadmillHint } from "./treadmill-hint";
@@ -63,6 +63,17 @@ export function RunFields({
           {efforts.map((value) => (
             <option key={value} value={value}>
               {value}/10
+            </option>
+          ))}
+        </select>
+      </label>
+      <label>
+        How it went
+        <select {...register("rating", optional)}>
+          <option value="">Not rated</option>
+          {ratingSchema.options.map((key) => (
+            <option key={key} value={key}>
+              {ratingLabels[key]}
             </option>
           ))}
         </select>

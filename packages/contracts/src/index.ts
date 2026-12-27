@@ -1,4 +1,5 @@
 export * from "./activities";
+export * from "./blocks";
 export * from "./catalog";
 export * from "./gaps";
 export * from "./health";

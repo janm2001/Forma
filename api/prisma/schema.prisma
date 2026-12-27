@@ -88,9 +88,12 @@ model ImportedActivity {
   notes       String?
   rpe         Int?
   surface     String?
+  // How the athlete says it went: good, okay or bad.
+  rating      String?
   importedAt  DateTime           @default(now()) @db.Timestamptz(3)
   laps        SourceLap[]
   intervals   ActivityInterval[]
+  block       TrainingBlock?
 
   @@unique([accountId, externalId])
   @@unique([accountId, fileHash])
@@ -199,4 +202,22 @@ model PlanDay {
   edited        Boolean      @default(false)
 
   @@id([planId, localDate, part])
+}
+
+// Training that led to one A race. Its numbers come from the imported runs of these dates.
+model TrainingBlock {
+  // Created by the client, so a repeated save cannot add the block twice.
+  id         String            @id @db.Uuid
+  revision   Int               @default(1)
+  name       String
+  race       String
+  startsOn   DateTime          @db.Date
+  raceOn     DateTime          @unique @db.Date
+  // Empty when the race was not finished or the time is not known.
+  timeS      Int?
+  // The run of the race. Older races were not recorded by a watch.
+  activityId String?           @unique @db.Uuid
+  activity   ImportedActivity? @relation(fields: [activityId], references: [id], onDelete: SetNull)
+  conclusion String            @default("")
+  createdAt  DateTime          @default(now()) @db.Timestamptz(3)
 }

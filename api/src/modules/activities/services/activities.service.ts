@@ -8,6 +8,7 @@ import {
   paceRaceSchema,
   type RaceRun,
   type RaceRuns,
+  type RatingEdit,
   type RunsPage,
   type RunsQuery,
   raceDistanceM,
@@ -175,6 +176,18 @@ export class ActivitiesService {
     );
     if (!claimed.count) throw stale();
     return this.detail(id);
+  }
+
+  /** Keeps everything else as it is, so a workout can be rated in a list. */
+  rate(id: string, { revision, rating }: RatingEdit) {
+    return this.database.run(async (db) => {
+      const { count } = await db.importedActivity.updateMany({
+        where: { id, revision },
+        data: { rating, revision: { increment: 1 } },
+      });
+      if (!count) throw stale();
+      return { revision: revision + 1 };
+    });
   }
 
   async setIntent({ intent, activities }: IntentRequest) {

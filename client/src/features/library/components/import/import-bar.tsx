@@ -30,10 +30,10 @@ export function ImportBar({ library }: { library?: Library }) {
           </button>
         ) : (
           <>
-            <button type="button" onClick={() => mutate("recent")} disabled={isPending}>
+            <button type="button" onClick={() => mutate({ range: "recent" })} disabled={isPending}>
               Import new runs ↓
             </button>
-            <button type="button" onClick={() => mutate("year")} disabled={isPending}>
+            <button type="button" onClick={() => mutate({ range: "year" })} disabled={isPending}>
               Import last year ↓
             </button>
           </>

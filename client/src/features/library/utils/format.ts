@@ -3,6 +3,7 @@ import type {
   ImportStatus,
   Intent,
   PaceRace,
+  Rating,
   Segment,
   Surface,
 } from "@forma/contracts";
@@ -26,6 +27,7 @@ export const surfaceLabels: Record<Surface, string> = {
   trail: "Trail",
   treadmill: "Treadmill",
 };
+export const ratingLabels: Record<Rating, string> = { good: "Good", okay: "Okay", bad: "Bad" };
 
 export function clock(seconds: number | null) {
   if (seconds === null) return "—";

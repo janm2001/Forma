@@ -1,0 +1,139 @@
+.missing {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 28px;
+  margin-top: 20px;
+  padding: 12px 16px;
+  background: var(--surface);
+  border-left: 3px solid var(--plot);
+}
+.missing button {
+  flex-shrink: 0;
+}
+.missing progress {
+  width: 100%;
+  accent-color: var(--mark);
+}
+.facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 18px 28px;
+  margin: 24px 0 0;
+}
+.facts dt {
+  color: var(--muted);
+  font-size: 14px;
+}
+.facts dd {
+  margin: 2px 0 0;
+  font-size: 20px;
+  font-weight: 700;
+}
+.differences {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.differences li {
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+}
+.caution {
+  margin-top: 8px;
+  font-size: 14px;
+}
+.weeks {
+  margin-top: 12px;
+}
+.weeks th,
+.weeks td {
+  vertical-align: top;
+}
+.weeks tbody th {
+  width: 130px;
+  white-space: nowrap;
+}
+.weeks .km {
+  width: 24%;
+  min-width: 62px;
+}
+.km span {
+  display: block;
+  height: 8px;
+  margin-top: 6px;
+  background: var(--plot);
+  border-radius: 0 4px 4px 0;
+}
+.workouts {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.workouts li {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 6px 20px;
+}
+.workouts li + li {
+  margin-top: 10px;
+}
+.workouts p {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-size: 14px;
+}
+.rating {
+  display: flex;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+  gap: 0 6px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.rating button {
+  padding: 0 12px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 400;
+}
+.rating button[aria-pressed="true"] {
+  border-color: var(--secondary);
+  background: var(--surface);
+  color: var(--ink);
+  font-weight: 700;
+}
+.rating button[aria-pressed="true"][data-rating="good"] {
+  border-color: var(--good);
+}
+.rating button[aria-pressed="true"][data-rating="bad"] {
+  border-color: var(--plot);
+}
+.rating p {
+  width: 100%;
+}
+@media (max-width: 640px) {
+  .missing,
+  .workouts li {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .weeks tbody th {
+    width: 76px;
+    white-space: normal;
+  }
+  .weeks .km {
+    width: 60px;
+    min-width: 0;
+  }
+  .rating button {
+    padding: 0 9px;
+  }
+}

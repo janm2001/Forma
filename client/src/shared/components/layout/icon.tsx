@@ -14,6 +14,7 @@ const icons = {
     </>
   ),
   "/planner": <path d="M3 5H21V21H3Z M7 3V7M17 3V7M3 10H21M8 15H11" />,
+  "/blocks": <path d="M3 21H21M5 21V13H9V21M10 21V8H14V21M15 21V3H19V21" />,
   "/principles": <path d="M12 6Q7 3 2 5V20Q7 18 12 21Q17 18 22 20V5Q17 3 12 6V21" />,
   "/settings": <path d="M5 21V14M5 10V3M12 21V12M12 8V3M19 21V16M19 12V3M2 14H8M9 8H15M16 16H22" />,
   "/connections": (

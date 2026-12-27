@@ -5,7 +5,9 @@ import {
   intentRequestSchema,
   type LibraryRange,
   libraryRangeSchema,
+  type RatingEdit,
   type RunsQuery,
+  ratingEditSchema,
   runsQuerySchema,
 } from "@forma/contracts";
 import {
@@ -72,6 +74,12 @@ export class ActivitiesController {
   @Header("Cache-Control", "no-store")
   detail(@Param("id", ParseUUIDPipe) id: string) {
     return this.activities.detail(id);
+  }
+
+  @Put(":id/rating")
+  @Action("edit")
+  rate(@Param("id", ParseUUIDPipe) id: string, @Body(valid(ratingEditSchema)) edit: RatingEdit) {
+    return this.activities.rate(id, edit);
   }
 
   @Put(":id")

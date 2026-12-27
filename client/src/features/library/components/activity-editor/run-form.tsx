@@ -19,13 +19,13 @@ export function RunForm({
   onSaved: (detail: ActivityDetail) => void;
   onReload: () => Promise<void>;
 }) {
-  const { id, revision, name, intent, surface, rpe, notes } = activity;
+  const { id, revision, name, intent, surface, rpe, rating, notes } = activity;
   const refresh = useRefreshLibrary();
   const [failure, setFailure] = useState<ApiFailure>();
   const form = useForm({
     resolver: zodResolver(runFormSchema),
     mode: "onChange",
-    defaultValues: { name, intent, surface, rpe, notes: notes ?? "" },
+    defaultValues: { name, intent, surface, rpe, rating, notes: notes ?? "" },
   });
   const { isDirty, isValid, isSubmitting } = form.formState;
   useUnsavedWarning(isDirty, form.reset);

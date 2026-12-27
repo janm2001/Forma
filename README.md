@@ -53,7 +53,7 @@ Expand **Intervals.icu steps**, then select **Copy workout** and **Open calendar
 
 ## Workout library
 
-Set `GARMIN_API_KEY` in `api/.env` to your [Garmin Connect Personal API](https://developer.garmin.com/gc-developer-program/personal/personal-faq/) key, run `npm run migrate -w api`, and restart Forma. **Connections** checks access. In [Workouts](http://127.0.0.1:3000/workouts), **Import new runs** reads the last 90 days in Europe/Zagreb and **Import last year** reads the last 12 months. Older runs are never read. Forma never writes to Garmin.
+Set `GARMIN_API_KEY` in `api/.env` to your [Garmin Connect Personal API](https://developer.garmin.com/gc-developer-program/personal/personal-faq/) key, run `npm run migrate -w api`, and restart Forma. **Connections** checks access. In [Workouts](http://127.0.0.1:3000/workouts), **Import new runs** reads the last 90 days in Europe/Zagreb and **Import last year** reads the last 12 months. Older runs are only read for a [past block](#blocks). Forma never writes to Garmin.
 
 - An import works in the background. You can leave the page, and **Stop** keeps what is saved. Starting it again continues where it ended, also after a restart of Forma. Garmin allows about 100 requests a minute, so Forma stays at 80. A year of about 480 runs takes 6 minutes the first time. If Garmin still asks for a pause, Forma waits 1, 2 and then 5 minutes before it gives up.
 - Repeat imports skip complete runs and retry runs that only have a summary. Your edits are kept. A file Garmin lists twice is imported once.
@@ -68,7 +68,18 @@ Set `GARMIN_API_KEY` in `api/.env` to your [Garmin Connect Personal API](https:/
 - **Notes** come from Intervals.icu, because the Garmin API leaves them out. An import matches them by Garmin activity ID and only fills in empty notes. A note you wrote or removed in Forma stays that way.
 - **Treadmill runs** use the average pace in their notes, because the watch only estimates the distance. Write `3:20/km` for the reps of a workout, or `avg 4:10/km` for a whole run. In a workout, the pace corrects the reps or the whole run, whichever it is closer to. In other runs, a pace without “avg” is ignored when it is more than 15% away from the recorded one. Two different paces, or a progression such as `3:35 -> 3:26/km`, change nothing. Without a pace, the laps follow a distance you corrected in Garmin. The recorded laps are never changed, and Overview still shows the distance from Intervals.icu.
 - **Library** lists every workout the planner knows for a race, by type, with its purpose, phases, source and your current paces. You can filter by race and phase, or show only what you haven’t done in the last 8 weeks. **Similar runs** counts your runs of the same type with reps of similar length. A workout is marked **Unused** when it fits the current phase of your plan and you did nothing like it in the last 8 weeks. Easy runs, special blocks and tune-ups are not in the list. The 1500 m, 3K, 5K and half marathon also have researched workouts from coaches such as Renato Canova, John Davis and Joe Rubio. A plan uses the ones that fit its progression. The others, such as very hard sessions of elite runners, you can choose when you change a day. A note says who uses a workout, when, and whether it is shortened.
-- Open a session to edit its name, effort, surface, RPE and notes. These changes stay in Forma. The Personal API is read-only, so nothing is sent to Garmin Connect.
+- Open a session to edit its name, effort, surface, RPE and notes, and to say how it went: good, okay or bad. These changes stay in Forma. The Personal API is read-only, so nothing is sent to Garmin Connect.
+
+## Blocks
+
+A block is the training that led to one A race. Run `npm run migrate -w api`, restart Forma and open [Blocks](http://127.0.0.1:3000/blocks). The list puts your blocks next to each other, and a block shows its weeks and workouts.
+
+- **Add a block** from an imported race, or enter one by hand for a race without a watch. Forma can’t know which races were A races, so you choose. A block starts 16 weeks before its race, or after the A race before it. You can change the dates. Blocks can’t overlap.
+- **The numbers** come from your runs: kilometres a week, the highest week, threshold, race pace and faster workouts with their minutes, the usual length of threshold reps, light weeks and other races. The race week doesn’t count toward the averages. Race pace is the pace you ran in that race. A light week has less than 60% of the average.
+- **Compared with** lists clear differences from the block before it, from about 15%. Faster workouts are only compared between blocks for the same distance. These are differences, not causes. What worked is for you to write in **My conclusion**.
+- **Rate** the workouts you remember as good, okay or bad. Click the same rating again to remove it.
+- **Import these weeks** reads the missing weeks of an older block from Garmin. Those runs appear in Workouts too, but never change your paces, your plan or the warning about missing work.
+- With fewer than half of its weeks in Forma, a block shows no numbers and isn’t compared. Workouts without a type aren’t counted either, so the page links to them.
 
 ## Settings
 
@@ -151,6 +162,7 @@ The workouts come from John Davis’s [percentages for each race](https://runnin
 | client/src/features/principles | Principles journal and rule editor |
 | client/src/features/settings | Weekly kilometres, cross-training and race times |
 | client/src/features/planner | Plan setup, calendar, day changes, paces, check list and the printed schedule |
+| client/src/features/blocks | Past blocks: comparison, weeks, ratings and conclusions |
 | client/src/features/overview | Today, activity summaries and interactive Recharts graphs |
 | client/src/shared | App-wide query cache, refresh and Zagreb date change, navigation and helpers that several features use |
 | api/src/modules/intervals | Provider access, multisport aggregation and wellness history |
@@ -158,6 +170,7 @@ The workouts come from John Davis’s [percentages for each race](https://runnin
 | api/src/modules/garmin | Read-only Garmin access, FIT decoding and the background import |
 | api/src/modules/activities | Imported runs, rep interpretation, variations, races, RPE and edits |
 | api/src/modules/planning | Coaching principles and the plan builder: paces, workouts, scheduling, checks and what finished runs say |
+| api/src/modules/reviews | Past blocks: their weeks, numbers and differences |
 | api                             | NestJS on loopback port 3001. Only this process reads the personal key.          |
 | packages/contracts              | Shared Zod response schemas and inferred TypeScript types                        |
 | compose.yaml                    | Optional local PostgreSQL 17 service                                             |
@@ -194,14 +207,17 @@ If the API is offline, check whether another process is using port 3001. If Inte
 - `GET /api/intervals/overview` and `GET /api/intervals/fitness` require `X-Forma-Action: refresh`. Both read from Intervals.icu without storing activities or wellness records locally.
 - `POST /api/workouts/send` requires `X-Forma-Action: send`, the reviewed input, a server-issued review token and explicit approval. Changes to the account, selected session, calendar or prescription invalidate approval. Restarting the API requires a new review.
 
-- `POST /api/garmin/check` and `POST /api/garmin/import` require `X-Forma-Action` set to `check` or `import`. Both only read from Garmin. An import accepts `{"range":"recent"}` or `"year"`, starts and answers at once. `GET /api/garmin/import` returns its progress and requires the refresh header. `POST /api/garmin/import/stop` requires `import`.
-- `GET /api/activities?range=recent|all` and `GET /api/activities/:id` require the refresh header. `GET /api/activities/runs?year=2025&after=<id>` returns 50 runs and the start of the next page, and `GET /api/activities/races` returns races and possible ones. `PUT /api/activities/:id` and `POST /api/activities/intent` require `edit` and the current revision.
+- `POST /api/garmin/check` and `POST /api/garmin/import` require `X-Forma-Action` set to `check` or `import`. Both only read from Garmin. An import accepts `{"range":"recent"}`, `"year"`, or `{"range":"block","blockId":"<id>"}` for the weeks of a past block. It starts and answers at once. `GET /api/garmin/import` returns its progress and requires the refresh header. `POST /api/garmin/import/stop` requires `import`.
+- `GET /api/activities?range=recent|all` and `GET /api/activities/:id` require the refresh header. `GET /api/activities/runs?year=2025&after=<id>` returns 50 runs and the start of the next page, and `GET /api/activities/races` returns races and possible ones. `PUT /api/activities/:id`, `PUT /api/activities/:id/rating` and `POST /api/activities/intent` require `edit` and the current revision.
 - `GET /api/planning/principles` requires the refresh header. `PUT` and `DELETE /api/planning/principles/:key` require `edit`. The key is a UUID made by the client. A save needs the current revision, or 0 for a new principle. `POST …/:key/effect` requires `preview`, takes the same body as a save and returns the days of the plan that would change. It saves nothing.
 - `GET /api/planning/settings` requires the refresh header. `PUT` requires `edit` and the current revision, or 0 for the first save.
 - `GET /api/planning/catalog?race=10k` requires the refresh header and returns the workouts for a race with similar finished runs. Without a race it uses the one of the current plan.
+- `GET /api/reviews/blocks` requires the refresh header and returns every past block with its weeks, numbers and differences, and the races that are in no block. `PUT` and `DELETE /api/reviews/blocks/:id` require `edit` and return the same response. The ID is a UUID made by the client. A save needs the current revision, or 0 for a new block.
 - `GET /api/planning/plans` requires the refresh header and returns the draft, the approved plan and recent weekly kilometres. `POST /api/planning/plans/draft` builds a draft from the settings. `PUT /api/planning/plans/:id/days` changes a day, `POST …/:id/swap` swaps two days, `PUT …/:id/times` sets new race times, `POST …/:id/ease` opens a draft with an easier week, `POST …/:id/gap` opens a draft with the missing work, `POST /api/planning/plans/gap` puts that question off, `POST /api/planning/plans/fitness` uses or puts off suggested race times and `DELETE …/:id` discards a draft. These require `edit`. `POST …/:id/approve` requires `approve`. Every change needs the current revision and returns the same response as the GET.
 
 ### Persistence and rollback
+
+The blocks migration adds the TrainingBlock table and an empty `rating` column on imported runs. Dropping them loses your blocks, conclusions and ratings.
 
 The settings migration only adds the TrainingSettings table, which has one row. Dropping it loses your weekly kilometres, cross-training and race times. Each plan keeps its own copy.
 

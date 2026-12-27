@@ -1,16 +1,14 @@
-import {
-  type ActivitySummary,
-  type EditDay,
-  type Gap,
-  type GapAnswers,
-  type Phase,
-  type PlanSettings,
-  type Principle,
-  raceDistanceM,
-  type Stimulus,
+import type {
+  ActivitySummary,
+  EditDay,
+  Gap,
+  GapAnswers,
+  Phase,
+  PlanSettings,
+  Principle,
+  Stimulus,
 } from "@forma/contracts";
 import { daysBetween, offset } from "../../../common/dates";
-import { raceAt } from "../../activities/races/races";
 import { metresOf, type PlanContext, planContext, type StoredDay } from "../builder/plan-context";
 import { isEasyDay } from "../builder/schedule";
 import { checkPlan } from "../checks/check-plan";
@@ -18,6 +16,7 @@ import { trainingOf } from "../checks/read-training";
 import { editDay } from "../edits/edit-day";
 import { distanceOf } from "../paces/paces";
 import { namedWorkouts } from "../workouts/options";
+import { stimuliOfRun } from "./run-stimuli";
 
 /** The athlete's own limits. No study gives exact ones. The first gap in this order is shown. */
 const limits: { stimulus: Stimulus; days: number; phases: Phase[] }[] = [
@@ -31,29 +30,6 @@ const askEveryDays = 14;
 const soonDays = 10;
 /** The last days before the race are for recovery. */
 const taperDays = 10;
-/** How far a pace can be from race pace. */
-const closeToPace = 0.03;
-
-/** What a finished run trained. */
-function stimuliOfRun(activity: ActivitySummary, { goal, paces }: PlanContext): Stimulus[] {
-  const { intent, leftOut, distanceM, sets } = activity;
-  if (leftOut || !intent) return [];
-  const goalM = raceDistanceM[goal.race];
-  if (intent === "race") {
-    const race = raceAt(distanceM);
-    if (race === goal.race) return ["racePace"];
-    return distanceM && distanceM < goalM ? ["speed"] : [];
-  }
-  if (intent === "threshold") return ["threshold"];
-  if (intent === "hills" || intent === "fartlek") return ["speed"];
-  const pace = sets.find(({ main }) => main)?.work.paceSPerKm;
-  if (intent === goal.race || (pace && Math.abs(pace / paces.goal - 1) <= closeToPace))
-    return ["racePace"];
-  const isFaster =
-    intent === "speed" || (intent === "5k" && goalM > 5000) || (intent === "10k" && goalM > 10000);
-  return isFaster ? ["speed"] : [];
-}
-
 /** What a planned day trains. */
 function stimuliOfDay(
   day: Pick<StoredDay, "localDate" | "kind" | "title" | "text" | "distanceM">,
@@ -176,7 +152,9 @@ export function findGap(input: Input): OpenGap | null {
     const answered = answers[stimulus];
     if (answered && daysBetween(answered, today) < askEveryDays) continue;
     const last = activities
-      .filter((activity) => stimuliOfRun(activity, context).includes(stimulus))
+      .filter((activity) =>
+        stimuliOfRun(activity, context.goal.race, context.paces.goal).includes(stimulus),
+      )
       .map(({ localDate }) => localDate)
       .sort()
       .at(-1);

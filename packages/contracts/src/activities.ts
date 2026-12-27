@@ -17,6 +17,9 @@ export const intentSchema = z.enum([
 export type Intent = z.infer<typeof intentSchema>;
 export const surfaceSchema = z.enum(["road", "track", "trail", "treadmill"]);
 export type Surface = z.infer<typeof surfaceSchema>;
+/** How a workout or a race went, in the opinion of the athlete. */
+export const ratingSchema = z.enum(["good", "okay", "bad"]);
+export type Rating = z.infer<typeof ratingSchema>;
 export const lapRoleSchema = z.enum(["warmup", "work", "recovery", "cooldown", "unknown"]);
 export type LapRole = z.infer<typeof lapRoleSchema>;
 
@@ -56,6 +59,7 @@ export const activitySummarySchema = z.object({
   intent: intentSchema.nullable(),
   surface: surfaceSchema.nullable(),
   rpe: z.int().nullable(),
+  rating: ratingSchema.nullable(),
   notes: z.string().nullable(),
   summaryOnly: z.boolean(),
   // The watch only estimates a treadmill distance. This is what replaced the estimate.
@@ -160,9 +164,14 @@ export const activityEditSchema = z.strictObject({
   intent: intentSchema.nullable(),
   surface: surfaceSchema.nullable(),
   rpe: z.int().min(1).max(10).nullable(),
+  rating: ratingSchema.nullable(),
   notes: z.string().trim().max(4000).nullable(),
 });
 export type ActivityEdit = z.infer<typeof activityEditSchema>;
+/** Rating a run without opening it. */
+export const ratingEditSchema = activityEditSchema.pick({ revision: true, rating: true });
+export type RatingEdit = z.infer<typeof ratingEditSchema>;
+export const ratingSavedSchema = z.object({ revision: z.int().positive() });
 export const intentRequestSchema = z.strictObject({
   intent: intentSchema,
   activities: z
@@ -173,10 +182,16 @@ export const intentRequestSchema = z.strictObject({
 export type IntentRequest = z.infer<typeof intentRequestSchema>;
 
 export const garminCheckSchema = z.object({ connected: z.literal(true) });
-/** The last 90 days, or a year. Older runs say little about training now, so none are read. */
-export const importRangeSchema = z.enum(["recent", "year"]);
+/**
+ * The last 90 days, or a year. Older runs say little about training now, so they are only read for
+ * a past block.
+ */
+export const importRangeSchema = z.enum(["recent", "year", "block"]);
 export type ImportRange = z.infer<typeof importRangeSchema>;
-export const importRequestSchema = z.strictObject({ range: importRangeSchema });
+export const importRequestSchema = z.union([
+  z.strictObject({ range: importRangeSchema.exclude(["block"]) }),
+  z.strictObject({ range: z.literal("block"), blockId: z.uuid() }),
+]);
 export type ImportRequest = z.infer<typeof importRequestSchema>;
 /** A running import, or how the last one ended. */
 export const importStatusSchema = z.object({

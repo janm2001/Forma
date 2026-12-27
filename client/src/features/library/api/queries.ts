@@ -1,7 +1,9 @@
+"use client";
+
 import {
   type ActivityDetail,
   type Catalog,
-  type ImportRange,
+  type ImportRequest,
   type ImportStatus,
   isImporting,
   type Library,
@@ -77,13 +79,13 @@ export function useImport() {
     refetchInterval: ({ state }) => (state.data && isImporting(state.data) ? 1500 : false),
     staleTime: 0,
   });
-  const change = useMutation<ImportStatus, Error, ImportRange | "stop">({
+  const change = useMutation<ImportStatus, Error, ImportRequest | "stop">({
     mutationFn: (next) =>
       next === "stop"
         ? request("/api/garmin/stop", "stop", { method: "POST" })
         : request("/api/garmin/import", "import", {
             method: "POST",
-            body: JSON.stringify({ range: next }),
+            body: JSON.stringify(next),
           }),
     onSuccess: (data) => client.setQueryData(queryKey, data),
   });

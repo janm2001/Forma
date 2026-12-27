@@ -13,9 +13,9 @@ export function ImportProgress({ status }: { status: ImportStatus }) {
       {message ? (
         <p className={styles.warning}>{message}</p>
       ) : (
-        range === "year" && (
+        range !== "recent" && (
           <p>
-            Forma downloads about 80 runs a minute, so a year takes a few minutes. You can leave
+            Forma downloads about 80 runs a minute, so this can take a few minutes. You can leave
             this page.
           </p>
         )
