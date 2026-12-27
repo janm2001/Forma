@@ -1,0 +1,111 @@
+.chart {
+  font-size: 13px;
+  min-width: 0;
+}
+.chart text {
+  fill: var(--muted);
+}
+.dot {
+  cursor: pointer;
+}
+.tooltip {
+  display: grid;
+  padding: 9px 12px;
+  background: var(--canvas);
+  color: var(--ink);
+  border: 1px solid var(--secondary);
+  border-radius: 6px;
+  font-size: 13px;
+}
+.repChart {
+  --axis: 46px;
+  position: relative;
+  /* Room for the tooltip above the fastest rep. */
+  padding-top: 78px;
+}
+.repAxis,
+.repPlot {
+  height: 220px;
+}
+.repAxis {
+  position: absolute;
+  inset: 78px 0 auto;
+}
+.repAxis span {
+  position: absolute;
+  inset-inline: var(--axis) 0;
+  border-top: 1px solid var(--line);
+}
+.repAxis b {
+  position: absolute;
+  left: calc(-1 * var(--axis));
+  transform: translateY(-50%);
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--muted);
+}
+.repPlot {
+  position: relative;
+  margin-left: var(--axis);
+  border-bottom: 1px solid var(--secondary);
+  cursor: crosshair;
+  touch-action: pan-y;
+}
+.repPlot span {
+  position: absolute;
+  inset-block: 0;
+  display: flex;
+  align-items: flex-end;
+  /* Separates neighbouring laps. */
+  padding-right: 1px;
+}
+.repPlot i {
+  width: 100%;
+  border-radius: 3px 3px 0 0;
+  background: var(--secondary);
+}
+.repPlot [data-kind="work"] i {
+  background: var(--plot);
+}
+.repPlot [data-kind="recovery"] i {
+  opacity: 0.4;
+}
+.repPlot [data-active="true"] {
+  background: var(--selection);
+}
+.repPlot hr {
+  position: absolute;
+  margin: 0;
+  border: 0;
+  border-top: 1.5px dashed var(--ink);
+  pointer-events: none;
+}
+.repTooltip {
+  position: absolute;
+  top: 0;
+  left: clamp(95px, calc(var(--axis) + (100% - var(--axis)) * var(--at)), calc(100% - 95px));
+  width: max-content;
+  transform: translateX(-50%);
+  text-align: center;
+  line-height: 1.4;
+  padding-block: 6px;
+  pointer-events: none;
+}
+.repTooltip strong {
+  font-size: 17px;
+}
+.repTooltip span {
+  color: var(--muted);
+}
+.repLabels {
+  display: flex;
+  gap: 8px;
+  margin: 6px 0 0 var(--axis);
+  font-size: 14px;
+  color: var(--muted);
+}
+.repLabels span {
+  flex-basis: 0;
+  text-align: center;
+  white-space: nowrap;
+}

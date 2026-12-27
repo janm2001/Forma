@@ -1,7 +1,6 @@
-import { readHealth } from "@/features/connections/api";
-import { Connections } from "@/features/connections/connections";
-import { PageHeading } from "../page-heading";
-import { pages } from "../pages";
+import { Connections, readHealth } from "@/features/connections";
+import { PageHeading } from "@/shared/components/layout/page-heading";
+import { pages } from "@/shared/components/layout/pages";
 
 export const metadata = { title: pages.connections.title };
 

@@ -1,5 +1,5 @@
-import { Overview } from "@/features/overview/overview";
-import { pages } from "./pages";
+import { Overview } from "@/features/overview";
+import { pages } from "@/shared/components/layout/pages";
 
 export const metadata = { title: `${pages.overview.title} · Forma` };
 

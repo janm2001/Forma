@@ -1,0 +1,144 @@
+.week > :first-child {
+  padding-bottom: 18px;
+  border-bottom: var(--border);
+}
+.week ol {
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.week li {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 36px minmax(85px, 20%) minmax(0, 1fr);
+  padding: 10px 16px;
+  min-height: 62px;
+  font-size: 17px;
+  border-bottom: var(--border);
+}
+.week time {
+  font-size: 15px;
+  letter-spacing: 0.5px;
+}
+.week li[aria-current] {
+  background: var(--selection);
+  box-shadow: inset 3px 0 var(--plot);
+}
+.week li[aria-current] :is(time, span[aria-hidden]) {
+  color: var(--accent);
+}
+.week li div + div {
+  margin-top: 8px;
+}
+.week li div span:last-child {
+  font-size: 15px;
+}
+
+.session h2 {
+  font-size: clamp(38px, 4vw, 56px);
+  margin: 12px 0 7px;
+}
+.session p {
+  font-size: 17px;
+}
+.session > :where(:first-child) a {
+  color: var(--muted);
+  font-weight: 400;
+}
+.session article + article,
+.completed {
+  border-top: var(--border);
+  padding-top: 14px;
+  margin-top: 14px;
+}
+.actions {
+  border-top: var(--border);
+}
+.session article + article :where(.actions) {
+  margin-top: 14px;
+}
+.instructions {
+  white-space: pre-wrap;
+}
+.completed > :first-child {
+  margin-bottom: 6px;
+}
+.completed p {
+  font-size: 15px;
+}
+.runner {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  height: clamp(196px, 17vw, 260px);
+  margin: 10px 0;
+}
+.runner::before {
+  content: "";
+  position: absolute;
+  inset: 6% 36% 6% 39%;
+  transform: skewX(-35deg);
+  background: var(--mark);
+  opacity: 0.75;
+}
+.runner svg {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  filter: saturate(0.74);
+}
+.runner svg:last-child {
+  width: auto;
+  left: 50%;
+  transform: translateX(-50%);
+}
+.runner svg:first-child {
+  height: 74%;
+  top: 13%;
+  z-index: -1;
+}
+@media (max-width: 960px) {
+  .runner svg:first-child {
+    display: none;
+  }
+  .featured {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 42%;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 12px;
+  }
+  .runner {
+    height: 122px;
+    grid-column: 2;
+    margin: 0;
+  }
+  .session h2 {
+    font-size: clamp(27px, 7vw, 34px);
+  }
+  .session p {
+    font-size: 14px;
+  }
+  .week li {
+    min-height: 44px;
+    font-size: 14px;
+    padding: 8px;
+    grid-template-columns: 25px 74px minmax(0, 1fr);
+  }
+  .week time {
+    font-size: 11px;
+  }
+  .week > :first-child span,
+  .week li div span:last-child {
+    font-size: 12px;
+  }
+  .week > :first-child {
+    padding-bottom: 10px;
+  }
+}
+@media (max-width: 550px) {
+  .actions a,
+  .session summary {
+    font-size: 12px;
+  }
+}

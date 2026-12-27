@@ -1,6 +1,6 @@
 import type { Health } from "@forma/contracts";
 import { Controller, Get, Header } from "@nestjs/common";
-import { env } from "../../config";
+import { env } from "../../config/env";
 
 @Controller("health")
 export class HealthController {

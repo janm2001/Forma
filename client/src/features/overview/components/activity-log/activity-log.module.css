@@ -1,0 +1,139 @@
+.log :where(thead) th {
+  font:
+    13px / 1.45 "SFMono-Regular",
+    monospace;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 1.35px;
+}
+.logTitle span {
+  color: var(--muted);
+}
+.logTitle h2 {
+  font-size: clamp(28px, 2.7vw, 36px);
+}
+.filters {
+  display: flex;
+  gap: clamp(20px, 3.5vw, 50px);
+  border-bottom: var(--border);
+  flex-wrap: wrap;
+  row-gap: 0;
+}
+.filters a {
+  display: flex;
+  align-items: center;
+  min-height: 62px;
+  padding-top: 3px;
+  border-bottom: 3px solid transparent;
+  color: var(--muted);
+  font-size: 16px;
+  font-weight: 400;
+}
+.filters a[aria-current] {
+  border-color: var(--plot);
+  color: var(--ink);
+  font-weight: 700;
+}
+.logTitle {
+  margin: 28px 0 12px;
+}
+.log {
+  width: 100%;
+  border-spacing: 0;
+  text-align: left;
+}
+.log th,
+.log td {
+  text-align: right;
+  padding: 10px 14px;
+  border-bottom: var(--border);
+}
+.log thead th {
+  position: sticky;
+  top: 0;
+  background: var(--canvas);
+  z-index: 1;
+  font-size: 12px;
+}
+.log :is(td, th):nth-child(-n + 3) {
+  text-align: left;
+}
+.log tbody th {
+  font-weight: 400;
+  width: 32%;
+}
+.log td:not(.wide) {
+  white-space: nowrap;
+}
+.log small {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+}
+.log .narrow {
+  display: none;
+}
+.log tbody tr:hover {
+  background: var(--selection);
+  box-shadow: inset 3px 0 var(--plot);
+}
+@media (max-width: 960px) {
+  .wide {
+    display: none;
+  }
+  .logTitle h2 {
+    font-size: clamp(27px, 7vw, 34px);
+  }
+
+  .log .narrow {
+    display: block;
+  }
+  .log {
+    font-size: 14px;
+  }
+  .log th,
+  .log td {
+    padding: 9px 5px;
+  }
+  .log thead th {
+    font-size: 10px;
+    letter-spacing: 0.5px;
+  }
+
+  .filters {
+    gap: 0 12px;
+    justify-content: space-between;
+  }
+  .filters a {
+    min-height: 46px;
+    font-size: 14px;
+  }
+}
+@media (max-width: 550px) {
+  .filters a {
+    font-size: 13px;
+  }
+  .logTitle span {
+    font-size: 12px;
+  }
+  .log {
+    font-size: 12px;
+  }
+  .log th,
+  .log td {
+    padding: 8px 3px;
+  }
+  .log small {
+    font-size: 11px;
+  }
+  .log thead th {
+    font-size: 9px;
+    letter-spacing: 0.2px;
+  }
+  .log tbody th {
+    width: auto;
+  }
+  .logTitle {
+    margin: 20px 0 8px;
+  }
+}

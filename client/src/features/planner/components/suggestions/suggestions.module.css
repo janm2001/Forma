@@ -1,0 +1,36 @@
+/* Suggestions from finished runs. */
+.suggestion {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 28px;
+  padding: 18px;
+  border-top: var(--border);
+  border-left: 3px solid var(--plot);
+}
+.suggestion > div {
+  flex: 1 1 420px;
+}
+.suggestion h2 {
+  margin: 0 0 4px;
+  font-size: 20px;
+  font-weight: 700;
+}
+.suggestion form {
+  width: 100%;
+}
+.evidence {
+  width: 100%;
+  max-width: 760px;
+  margin: 8px 0 16px;
+  border-spacing: 0;
+  text-align: left;
+}
+.evidence :is(th, td) {
+  padding: 8px 14px 8px 0;
+  border-bottom: var(--border);
+  font-weight: 400;
+}
+.evidence thead th {
+  color: var(--muted);
+}

@@ -1,5 +1,5 @@
 import { raceRunsSchema } from "@forma/contracts";
-import { callApi, toResponse } from "@/shared/local-api";
+import { callApi, toResponse } from "@/shared/api/local-api";
 
 export async function GET(request: Request) {
   if (request.headers.get("X-Forma-Action") !== "refresh")

@@ -1,0 +1,118 @@
+.fields {
+  display: grid;
+  grid-template-columns: 2fr 1.2fr 1fr 1fr;
+  gap: 16px;
+  padding: 22px 0;
+}
+.fields label {
+  display: grid;
+  gap: 5px;
+  font-size: 14px;
+  font-weight: 700;
+  min-width: 0;
+}
+.fields :is(input, select, textarea) {
+  width: 100%;
+  font-size: 16px;
+  font-weight: 400;
+}
+.notes {
+  grid-column: 1 / -1;
+}
+.fields small {
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 400;
+}
+.repSummary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 14px;
+  padding-top: 20px;
+  color: var(--muted);
+}
+.repSummary strong {
+  font:
+    400 clamp(28px, 3vw, 40px) / 1.3 Anton,
+    Impact,
+    sans-serif;
+  color: var(--ink);
+}
+.lapDetails {
+  margin-top: 14px;
+  border-block: var(--border);
+}
+.lapDetails summary {
+  display: flex;
+  align-items: center;
+  min-height: 48px;
+  cursor: pointer;
+  color: var(--accent);
+  font-weight: 700;
+}
+.lapDetails summary::after {
+  content: "+";
+  margin-left: auto;
+  font-size: 22px;
+  font-weight: 400;
+}
+.lapDetails[open] summary::after {
+  content: "−";
+}
+.laps th,
+.laps td {
+  padding-block: 7px;
+}
+.laps tr[data-kind="work"] th,
+.laps tr[data-kind="stride"] th {
+  box-shadow: inset 3px 0 var(--plot);
+  font-weight: 700;
+}
+.laps tr[data-kind="recovery"] {
+  color: var(--muted);
+}
+.saveBar {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 0;
+  background: var(--canvas);
+  border-top: var(--border);
+}
+.primary {
+  background: var(--mark);
+  color: white;
+  padding: 0 22px;
+  border-radius: 7px;
+  white-space: nowrap;
+}
+.primary:hover {
+  background: var(--plot);
+  color: white;
+}
+.primary:disabled {
+  color: var(--muted);
+  background: var(--surface);
+  cursor: not-allowed;
+}
+@media (max-width: 960px) {
+  .fields {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .fields label:first-child {
+    grid-column: 1 / -1;
+  }
+  .saveBar {
+    bottom: var(--bottom-nav-height);
+  }
+}
+@media (max-width: 550px) {
+  .laps th,
+  .laps td {
+    padding: 4px 3px;
+  }
+}

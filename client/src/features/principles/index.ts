@@ -1,2 +1,2 @@
-export { phaseLabels, raceLabels } from "./format";
-export { Principles } from "./principles";
+export { Principles } from "./components/principles";
+export { phaseLabels, raceLabels } from "./utils/labels";

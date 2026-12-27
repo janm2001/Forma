@@ -1,0 +1,238 @@
+/* Heading, race and phases. */
+.hero {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  min-height: 183px;
+  padding: 24px 0;
+}
+.hero h1 {
+  margin: 0;
+  font-size: clamp(48px, 5.9vw, 88px);
+}
+.kicker {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 11px;
+}
+.kicker::before {
+  content: "";
+  width: 24px;
+  height: 2px;
+  background: var(--plot);
+}
+.countdown {
+  width: min(24%, 300px);
+  min-width: 220px;
+}
+.countdown p:where(:first-child) {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+.countdown strong {
+  color: var(--ink);
+  font-size: 20px;
+  overflow-wrap: anywhere;
+}
+.countdown span {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+.countdown b {
+  color: var(--ink);
+}
+.line {
+  position: relative;
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  height: 26px;
+  margin-top: 6px;
+  padding-right: 11px;
+}
+.line i {
+  width: 1px;
+  height: 8px;
+  background: var(--secondary);
+}
+.line [data-start] {
+  height: 16px;
+}
+.line [data-now] {
+  width: 3px;
+  height: 16px;
+  background: var(--plot);
+}
+.line svg {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 14px;
+  height: 22px;
+  color: var(--plot);
+}
+.strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 28px;
+  min-height: 60px;
+  padding: 8px 18px;
+  background: var(--surface);
+  border-top: var(--border);
+}
+.strip p {
+  flex: 1 1 320px;
+}
+.strip a {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  text-decoration: none;
+}
+.bar {
+  display: flex;
+  align-items: center;
+  gap: clamp(16px, 2.7vw, 40px);
+  border-block: var(--border);
+}
+.bar > span {
+  margin-left: auto;
+  color: var(--muted);
+}
+.tabs {
+  display: flex;
+  gap: inherit;
+}
+.tabs button {
+  min-height: 63px;
+  padding-top: 3px;
+  border-bottom: 3px solid transparent;
+  color: var(--muted);
+  font-weight: 400;
+}
+.tabs [aria-pressed="true"] {
+  border-color: var(--plot);
+  color: var(--ink);
+  font-weight: 700;
+}
+.units {
+  display: flex;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.units :where(button) {
+  min-width: 52px;
+  border: 1px solid var(--secondary);
+  color: var(--muted);
+  font-weight: 400;
+}
+.units :where(button:first-child) {
+  border-radius: 6px 0 0 6px;
+}
+.units :where(button:last-child) {
+  border-left: 0;
+  border-radius: 0 6px 6px 0;
+}
+.units [aria-pressed="true"] {
+  background: var(--selection);
+  color: var(--ink);
+  font-weight: 700;
+}
+
+/* Calendar and day. */
+.body {
+  display: grid;
+  grid-template-columns: 58% 42%;
+  margin: 24px 0 48px;
+}
+.checks ul {
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.checks li {
+  display: grid;
+  grid-template-columns: minmax(180px, 30%) 1fr;
+  align-items: center;
+  gap: 4px 24px;
+  border-top: var(--border);
+  padding: 10px 0;
+}
+.checks li p {
+  grid-column: 2;
+}
+.checks li button {
+  min-height: 24px;
+  text-align: left;
+}
+
+@media (max-width: 960px) {
+  .hero {
+    min-height: 111px;
+    padding: 16px 0;
+  }
+  .hero h1 {
+    font-size: clamp(29px, 7.6vw, 48px);
+  }
+  .hero :where(h1) span {
+    white-space: nowrap;
+  }
+  .countdown {
+    width: 45%;
+    min-width: 0;
+  }
+  .countdown p:where(:first-child) {
+    display: block;
+  }
+  .countdown strong {
+    font-size: 16px;
+  }
+  .kicker {
+    gap: 7px;
+    margin-bottom: 6px;
+    font-size: 10px;
+    letter-spacing: 1.05px;
+  }
+  .kicker::before {
+    width: 13px;
+  }
+  /* The chosen day opens between its week and the next one. */
+  .body {
+    display: flex;
+    flex-direction: column;
+    margin-top: 0;
+  }
+}
+@media (max-width: 640px) {
+  .bar {
+    flex-wrap: wrap;
+    gap: 0 10px;
+    padding-bottom: 8px;
+  }
+  .bar > span {
+    margin-left: 0;
+  }
+  .tabs {
+    justify-content: space-between;
+    width: 100%;
+  }
+  .units {
+    margin-left: auto;
+  }
+  .tabs button {
+    min-height: 52px;
+  }
+  .strip {
+    padding: 12px;
+  }
+  .checks li {
+    display: block;
+  }
+}

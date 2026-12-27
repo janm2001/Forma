@@ -1,0 +1,108 @@
+.subject {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 20px;
+  margin: 22px 0 14px;
+}
+.subject select {
+  width: auto;
+  max-width: 100%;
+}
+.recovery {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 0 20px;
+  border-block: var(--border);
+}
+.recovery > div {
+  padding: 12px 0 16px;
+}
+.recovery p {
+  margin: 0 0 8px;
+  font-size: 16px;
+}
+.phases {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border-block: var(--border);
+}
+.phases > div {
+  padding: 12px 16px 24px;
+}
+.phases > div + div {
+  border-left: var(--border);
+}
+.phases > div:first-child {
+  padding-left: 0;
+}
+/* Race week has its own row below the three phases. */
+.phases > [data-last] {
+  grid-column: 1 / -1;
+  padding-left: 0;
+  border-top: var(--border);
+  border-left: 0;
+}
+.phases p {
+  margin: 0 0 8px;
+  font-size: 16px;
+}
+.phases [data-state="in"] {
+  border-color: var(--plot);
+  background: var(--selection);
+  font-weight: 700;
+}
+.phases [data-state="unset"] {
+  color: var(--muted);
+}
+.phases[data-wide="true"] {
+  display: block;
+}
+.phases[data-wide="true"] > div {
+  padding: 12px 0;
+  border: 0;
+}
+.phases :where(textarea) {
+  field-sizing: content;
+  font-family: "SFMono-Regular", monospace;
+}
+.number,
+.ramp {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+}
+.number {
+  position: relative;
+}
+.number input {
+  max-width: 90px;
+}
+.number small {
+  position: absolute;
+  top: 100%;
+  white-space: nowrap;
+}
+.hint {
+  margin-top: 8px;
+  font-size: 15px;
+}
+@media (max-width: 640px) {
+  .phases {
+    display: block;
+  }
+  .phases:not([data-wide="true"]) > div {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    align-items: center;
+    padding: 10px 0;
+    border-left: 0;
+  }
+  .phases:not([data-wide="true"]) > div + div {
+    border-top: var(--border);
+  }
+  .phases p {
+    margin: 0;
+  }
+}

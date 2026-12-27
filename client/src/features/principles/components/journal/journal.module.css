@@ -1,0 +1,121 @@
+.hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.index {
+  padding-right: clamp(28px, 3.55vw, 57px);
+}
+.index a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 46px;
+  padding: 8px 12px;
+  border-bottom: var(--border);
+  color: var(--ink);
+  font-size: 17px;
+  font-weight: 400;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.index a:hover,
+.index a[aria-current] {
+  background: var(--selection);
+}
+.index a[aria-current] {
+  box-shadow: inset 3px 0 var(--plot);
+}
+.index small {
+  flex-shrink: 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+.index small[data-on="true"] {
+  color: var(--accent);
+}
+.found {
+  display: block;
+  padding: 24px 12px 6px;
+}
+.group {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 52px;
+  padding: 8px 12px;
+  border-bottom: var(--border);
+  color: var(--ink);
+  font-weight: 400;
+  text-align: left;
+  text-transform: inherit;
+  letter-spacing: inherit;
+}
+.group:hover {
+  background: var(--selection);
+}
+/* The open principle is inside this closed group. */
+.group[data-current="true"] {
+  box-shadow: inset 3px 0 var(--plot);
+}
+.group small {
+  margin-left: auto;
+}
+.group::after {
+  content: "+";
+  width: 1ch;
+  color: var(--accent);
+  font-size: 18px;
+}
+.group[aria-expanded="true"]::after {
+  content: "−";
+}
+.index input {
+  width: 100%;
+  min-height: 46px;
+  padding: 0 12px;
+  color: var(--ink);
+  background: none;
+  border: 0;
+  border-bottom: var(--border);
+  border-radius: 0;
+  font: inherit;
+}
+.index ::placeholder {
+  color: var(--muted);
+}
+.index .add {
+  border: 0;
+  color: var(--accent);
+  font-weight: 700;
+}
+.picker {
+  display: none;
+}
+@media (max-width: 960px) {
+  .index {
+    display: none;
+  }
+  .picker {
+    display: block;
+    padding: 12px 0;
+    margin-bottom: 21px;
+    border-bottom: var(--border);
+  }
+  .picker select {
+    width: 100%;
+    min-height: 44px;
+    padding: 0 10px;
+    color: var(--ink);
+    background: var(--surface);
+    border: 1px solid var(--secondary);
+    border-radius: 6px;
+    font: inherit;
+    font-size: 16px;
+  }
+}

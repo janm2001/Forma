@@ -1,0 +1,40 @@
+.evidenceList {
+  margin-top: 14px;
+}
+.evidenceList summary {
+  min-height: 44px;
+  cursor: pointer;
+}
+.evidenceList summary {
+  display: list-item;
+}
+.evidenceList summary::after {
+  content: none;
+}
+.paces {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 18px 20px;
+  margin: 18px 0 10px;
+}
+.paces dd {
+  margin: 0;
+}
+.paces dt,
+.paces dd:where(:last-child) {
+  color: var(--muted);
+}
+.paces dt + dd {
+  font:
+    400 27px / 1.4 Anton,
+    Impact,
+    sans-serif;
+}
+@media (max-width: 640px) {
+  .paces {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  .paces dt + dd {
+    font-size: 22px;
+  }
+}
