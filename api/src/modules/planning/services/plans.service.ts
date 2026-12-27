@@ -2,11 +2,13 @@ import {
   type AnswerFitness,
   type EditDay,
   type EditTimes,
+  type Gap,
   type Plan,
   type PlanSettings,
   type Plans,
   type PrincipleEdit,
   type PrincipleEffectAnswer,
+  type PutOffGap,
   planSettingsSchema,
   type SwapDays,
   type TrainingSettings,
@@ -26,6 +28,7 @@ import { include, segments, summarize } from "../../activities/runs/summary";
 import { Database } from "../../database/database";
 import { easierWeek } from "../analysis/completed";
 import { readFitness } from "../analysis/fitness";
+import { findGap, type OpenGap } from "../analysis/gaps";
 import type { FinishedRun } from "../analysis/intensity";
 import { presentPlan } from "../analysis/present-plan";
 import { planChanges } from "../analysis/principle-effect";
@@ -43,9 +46,11 @@ import { checkComplete, PrinciplesService } from "./principles.service";
 
 const notArchived = { state: { not: "ARCHIVED" } } as const;
 
-/** What the saved settings say about race times. The first ones had none. */
-const { timesS, fitnessAnsweredOn } = trainingSettingsSchema.shape;
-const savedTimesSchema = z.object({ timesS: timesS.optional(), fitnessAnsweredOn }).catch({});
+/** The saved race times and answers. The first settings had none. */
+const { timesS, fitnessAnsweredOn, gapsAnsweredOn } = trainingSettingsSchema.shape;
+const savedSchema = z
+  .object({ timesS: timesS.optional(), fitnessAnsweredOn, gapsAnsweredOn })
+  .catch({});
 
 async function finishedSince(db: PrismaClient, from: string): Promise<FinishedRun[]> {
   const activities = await db.importedActivity.findMany({
@@ -85,6 +90,11 @@ export class PlansService {
 
   /** The draft and the approved plan, each with its paces, checks and finished runs. */
   async current(): Promise<Plans> {
+    return (await this.read()).plans;
+  }
+
+  /** The plans, and the change that would close a gap in training. */
+  private async read(): Promise<{ plans: Plans; change: OpenGap["change"] }> {
     const localDate = todayInZagreb();
     return this.database.run(async (db) => {
       const [rows, principles, recent, account, saved] = await Promise.all([
@@ -106,10 +116,34 @@ export class PlansService {
         return row ? presentPlan(row, state, principles, { finished, until }) : null;
       };
       const [draft, approved] = [plan("DRAFT"), plan("APPROVED")];
-      const values = savedTimesSchema.parse(saved?.values ?? {});
+      const values = savedSchema.parse(saved?.values ?? {});
       const timesS = values.timesS ?? (draft ?? approved)?.settings.timesS;
       const stored = rows.find(({ state }) => state === "APPROVED")?.days.map(toStored) ?? [];
-      return {
+      const found =
+        approved &&
+        findGap({
+          days: stored,
+          settings: approved.settings,
+          principles,
+          activities: runs,
+          today: localDate,
+          until,
+          answers: values.gapsAnsweredOn ?? {},
+        });
+      // One draft at a time, so an open one has to be finished first.
+      const change = draft ? null : (found?.change ?? null);
+      const gap: Gap | null = found && {
+        stimulus: found.stimulus,
+        weeks: found.weeks,
+        isAtLeast: found.isAtLeast,
+        planned: found.planned,
+        suggestion: change && {
+          localDate: change.edit.localDate,
+          title: change.title,
+          replaces: change.replaces,
+        },
+      };
+      const plans: Plans = {
         localDate,
         draft,
         approved,
@@ -123,7 +157,9 @@ export class PlansService {
           timesS && Object.keys(timesS).length
             ? readFitness(runs, timesS, localDate, values.fitnessAnsweredOn)
             : null,
+        gap,
       };
+      return { plans, change };
     });
   }
 
@@ -226,19 +262,45 @@ export class PlansService {
         await this.editTimes(open.id, { revision: open.revision, timesS, goalTimeS });
       }
     }
+    await this.remember(plan, () => ({
+      fitnessAnsweredOn: localDate,
+      ...(timesS && { timesS }),
+    }));
+    return this.current();
+  }
+
+  /** Puts the question about missing work off. */
+  async putOffGap({ stimulus }: PutOffGap): Promise<Plans> {
+    const { draft, approved, localDate } = await this.current();
+    await this.remember(approved ?? draft, ({ gapsAnsweredOn }) => ({
+      gapsAnsweredOn: { ...gapsAnsweredOn, [stimulus]: localDate },
+    }));
+    return this.current();
+  }
+
+  /** Copies the approved plan into a draft that has the missing work. */
+  async closeGap(id: string, revision: number): Promise<Plans> {
+    const { change } = await this.read();
+    if (!change) throw stale();
+    const { draft } = await this.adjust(id, revision);
+    if (!draft) throw stale();
+    return this.editDay(draft.id, { ...change.edit, revision: draft.revision });
+  }
+
+  /** Saves an answer next to the settings. */
+  private async remember(
+    plan: Plan | null,
+    change: (known: TrainingSettings) => Partial<TrainingSettings>,
+  ) {
     await this.database.run(async (db) => {
       const row = await db.trainingSettings.findUnique({ where: { id: settingsId } });
       const known = row
         ? trainingSettingsSchema.parse({ timesS: {}, ...Object(row.values) })
         : plan && fromPlan(plan.settings);
       if (!known) return;
-      const change: Partial<TrainingSettings> = {
-        fitnessAnsweredOn: localDate,
-        ...(timesS && { timesS }),
-      };
-      await storeSettings(db, { ...known, ...change }, change);
+      const answer = change(known);
+      await storeSettings(db, { ...known, ...answer }, answer);
     });
-    return this.current();
   }
 
   /** Copies the approved plan into a draft with an easier coming week. */

@@ -86,8 +86,8 @@ export function calendarLabel(
   return { main: reps ?? short, ending, effort };
 }
 
-/** Today's workout with its paces filled in. Sending it stays a separate step. */
-export function openInWorkouts({ title, resolvedText }: PlanDay) {
+/** A workout with its paces filled in. Sending it stays a separate step. */
+export function openInWorkouts({ title, resolvedText }: Pick<PlanDay, "title" | "resolvedText">) {
   return {
     pathname: "/workouts",
     query: { view: "create", text: resolvedText, name: title },

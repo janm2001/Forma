@@ -4,7 +4,7 @@ import { checkEasyRuns } from "./check-easy-runs";
 import { checkPrinciples } from "./check-principles";
 import { checkRecovery } from "./check-recovery";
 import { checkWeeks } from "./check-weeks";
-import { checkRacePace, checkRepeats } from "./check-workouts";
+import { checkPeak, checkRacePace, checkRepeats } from "./check-workouts";
 import { reviewPlan } from "./reviewed-plan";
 
 /** Lists where the plan misses a principle or a rule. Nothing here blocks the athlete. */
@@ -20,6 +20,7 @@ export function checkPlan(
     checkWeeks,
     checkRepeats,
     checkRacePace,
+    checkPeak,
     checkPrinciples,
   ].flatMap((check) => check(plan));
 }

@@ -1,6 +1,8 @@
-import type { DayKind, Training } from "@forma/contracts";
+import type { DayKind, Phase, Training } from "@forma/contracts";
 
 export type Side = "slower" | "faster";
+/** The three progressions of the race specific phase: at race pace, a little slower and a little faster. */
+export type Strand = "racePace" | "endurance" | "speed";
 /** One workout of the built-in lists. Percentages of @goal are for the race specific phase. */
 export interface Workout {
   kind: DayKind;
@@ -11,19 +13,33 @@ export interface Workout {
   link?: string;
   // In the race supportive phase of 1500 m to 5K, the side of race pace a workout trains.
   side?: Side;
+  // The next session of this progression fills it, once the dates are known.
+  strand?: Strand;
   // The afternoon of a special block.
   afternoon?: string;
   // Written by the athlete in a list, so it stays exactly like that.
   own?: boolean;
+  // Who uses it, when, and whether it is shorter than the original.
+  note?: string;
 }
-/** Filled with the next step toward the race. */
-export const racePaceStep: Workout = { kind: "workout", training: "racePace", text: "" };
+/** A workout for the library. The planner never places it, but the athlete can pick it. */
+export type LibraryWorkout = Workout & { note: string };
+export type Library = Partial<Record<Phase, LibraryWorkout[]>>;
+export const racePaceStep: Workout = {
+  kind: "workout",
+  training: "racePace",
+  strand: "racePace",
+  text: "",
+};
 
 export interface Program {
   // The biggest controlled threshold workout, in kilometres.
   thresholdKm: number;
-  // Race pace workouts, from the first to the last one before the race.
-  racePace: { text: string; link: string }[];
+  // The sessions of the race specific phase, from the first to the last one before the race. The most
+  // demanding one is the peak.
+  racePace: Workout[];
+  endurance?: Workout[];
+  speed?: Workout[];
   // From the first to the last. The race supportive phase uses them in its hill weeks.
   thresholdPlus: Workout[];
   // The endurance day in the general phase, every third week.

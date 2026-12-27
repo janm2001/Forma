@@ -6,6 +6,7 @@ import type { Workout } from "../workouts/workout";
 import { threshold } from "../workouts/workout-parts";
 import { afterRace, beforeRace, type PlanContext } from "./plan-context";
 import { type Choices, choicesFor, type Fixed, schedule, type Week, type Wish } from "./schedule";
+import { strandOf } from "./specific-work";
 import type { PlanWeek } from "./weeks";
 
 /** The workouts of one week with the day each of them got. */
@@ -42,7 +43,10 @@ function toSchedule(week: PlanWeek, slots: Workout[], context: PlanContext): Wee
   }));
   for (let day = firstDay; day <= lastDay; day++) {
     const [kept] = keptOn(offset(startsOn, day));
-    if (kept) fixed.push({ day, kind: kept.kind, before: 0 });
+    if (kept) {
+      const racePace = strandOf(kept, context) === "racePace";
+      fixed.push({ day, kind: kept.kind, racePace, before: 0 });
+    }
   }
 
   // Only a special block prefers a weekend, because it takes a morning and an afternoon.
@@ -116,17 +120,18 @@ function withBlock({ slots, phase, targetKm }: PlanWeek, block: Workout, context
 /** Tries each week a special block could be in and keeps the best plan. */
 export function placeWorkouts(weeks: PlanWeek[], context: PlanContext): PlacedWeek[] {
   const { decide, program, goal, keptOn } = context;
+  const specific = weeks.filter(({ phase, toRace }) => phase === "specific" && toRace > 1);
+  const supportive = weeks.filter(({ phase }) => phase === "supportive");
   const wanted = (phase: Phase, usual: boolean) => {
     const decided = decide.training("specialBlock", phase)?.value;
+    // The block of the specific phase can also be in the week before it.
     const kept = weeks
-      .filter((week) => week.phase === phase)
+      .filter((week) => (week === supportive.at(-1) ? "specific" : week.phase) === phase)
       .some(({ startsOn }) =>
         [0, 1, 2, 3, 4, 5, 6].some((day) => keptOn(offset(startsOn, day))[0]?.kind === "block"),
       );
     return !kept && (decided === undefined ? usual : decided !== 0);
   };
-  const specific = weeks.filter(({ phase, toRace }) => phase === "specific" && toRace > 1);
-  const supportive = weeks.filter(({ phase }) => phase === "supportive");
   type Choice = { week?: PlanWeek; cost: number };
   const none: Choice = { cost: 300 };
   // Each step further from the best week makes the choice a little worse.

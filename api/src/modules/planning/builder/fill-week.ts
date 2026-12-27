@@ -12,13 +12,18 @@ import {
 import type { Workout } from "../workouts/workout";
 import { titled, withWarmUp } from "../workouts/workout-parts";
 import { isShortRace, metresOf, type PlanContext, type StoredDay } from "./plan-context";
+import type { Step } from "./specific-work";
 import type { PlanWeek } from "./weeks";
 
 interface Placed {
   workout: Workout;
   day?: number;
-  step?: { number: number; total: number };
+  step?: Step;
 }
+
+/** One session alone is no progression. */
+const countOf = (step?: Step) =>
+  step && step.total > 1 ? ` Step ${step.number} of ${step.total}.` : "";
 
 function explain({ workout, step }: Placed, week: PlanWeek, date: string, context: PlanContext) {
   const { goal, settings, decide } = context;
@@ -30,13 +35,22 @@ function explain({ workout, step }: Placed, week: PlanWeek, date: string, contex
     return "Slower than race pace, so you can hold race pace for longer. Speed has its own day in this phase.";
   switch (workout.training) {
     case "racePace": {
-      if (step && step.number < step.total)
-        return `Step ${step.number} of ${step.total} at race pace. Each one is closer to the race.`;
+      const left = `${daysBetween(date, goal.localDate)} days before the race`;
+      if (!step) return "At race pace, to prepare you for the race itself.";
+      const { number, total, peak } = step;
+      const count = `Step ${number} of ${total} at race pace.`;
+      if (number < peak) return `${count} The sessions grow until the biggest one.`;
+      if (number < total)
+        return number === peak
+          ? `The biggest race pace workout, ${left}. The last one is a little smaller, so you are fresh for the race.`
+          : `${count} A little smaller than the biggest one, so you are fresh for the race.`;
       const advice =
         goal.race === "10k" && settings.highestWeekKm <= 105 && workout.text.includes("1x3km")
           ? " John Davis suggests 4×2 km here if you run 80–105 km a week."
           : "";
-      return `The last big race pace workout, ${daysBetween(date, goal.localDate)} days before the race.${advice}`;
+      return total > 1 && number === peak
+        ? `The last and biggest race pace workout, ${left}.${advice}`
+        : `The last big race pace workout, ${left}.${advice}`;
     }
     case "specialBlock":
       return `Two workouts in one day, harder than a race. At least ${decide.recovery(week.phase).block} easy days follow.`;
@@ -44,7 +58,7 @@ function explain({ workout, step }: Placed, week: PlanWeek, date: string, contex
       return "Hills build strength. They stop before the race specific phase.";
     case "speed":
       return week.phase === "specific"
-        ? "Slightly faster than race pace, so race pace feels easier."
+        ? `Slightly faster than race pace, so race pace feels easier.${countOf(step)}`
         : "Faster than race pace. This phase builds speed apart from endurance.";
     case "longFastRun":
       if (week.phase === "specific")
@@ -58,7 +72,7 @@ function explain({ workout, step }: Placed, week: PlanWeek, date: string, contex
       if (workout.kind === "tuneUp") return "Short and controlled, to stay sharp for the race.";
       return week.phase === "general"
         ? "The harder session of this week, next to threshold."
-        : "Below race pace, with enough reps to build endurance for it.";
+        : `Below race pace, with enough reps to build endurance for it.${countOf(step)}`;
   }
 }
 

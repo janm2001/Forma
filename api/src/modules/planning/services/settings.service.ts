@@ -62,12 +62,17 @@ export class SettingsService {
   async save({ revision, values }: SettingsEdit): Promise<Settings> {
     await this.database.run(async (db) => {
       const row = await db.trainingSettings.findUnique({ where: { id } });
-      const { fitnessAnsweredOn } = Object(row?.values);
+      // The form doesn't know these, so they stay.
+      const { fitnessAnsweredOn, gapsAnsweredOn } = Object(row?.values);
       const { count } = revision
         ? await db.trainingSettings.updateMany({
             where: { id, revision },
             data: {
-              values: { ...values, ...(fitnessAnsweredOn && { fitnessAnsweredOn }) },
+              values: {
+                ...values,
+                ...(fitnessAnsweredOn && { fitnessAnsweredOn }),
+                ...(gapsAnsweredOn && { gapsAnsweredOn }),
+              },
               revision: { increment: 1 },
             },
           })

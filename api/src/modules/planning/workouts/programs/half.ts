@@ -1,8 +1,9 @@
 import { davisHalf } from "../sources";
-import { type Program, racePaceStep } from "../workout";
+import { type Program, racePaceStep, type Workout } from "../workout";
 import {
   block,
   hills,
+  nextOf,
   pyramid,
   speed,
   steady,
@@ -12,6 +13,18 @@ import {
   tuneUp,
 } from "../workout-parts";
 
+const speeds: Workout[] = [
+  {
+    ...speed("8x1km @105% goal 2min jog", davisHalf),
+    note: "John Davis gives it to runners who are not ready for 5×2 km at this pace.",
+  },
+  {
+    ...speed("5x2km @105% goal 3min jog", davisHalf),
+    note: "John Davis’s main race specific speed workout for the half marathon. It is about 10K pace.",
+  },
+  speed("3x3km @10k 3min jog", davisHalf),
+];
+
 export const programHalf: Program = {
   thresholdKm: 15,
   racePace: steps(davisHalf, [
@@ -19,6 +32,7 @@ export const programHalf: Program = {
     "7x2km @goal 1km float @85% goal",
     "5x3km @goal 1km float @85% goal",
   ]),
+  speed: speeds,
   generalSteady: [steady(18, "@85% half", davisHalf), steady(22, "@85% half", davisHalf)],
   // Adapted. The coaches read for this give no example for the half marathon.
   thresholdPlus: [thresholdPlus("8x1km @threshold", "6x400m @5k 90s jog")],
@@ -49,7 +63,7 @@ export const programHalf: Program = {
   specific: [
     [tuneUp("4x1200m")],
     [racePaceStep, threshold(1000, 8)],
-    [threshold(5000, 15), speed("3x3km @10k 3min jog", davisHalf)],
+    [threshold(5000, 15), nextOf("speed", speeds)],
     // It needs the recovery of a hard workout.
     [{ ...steady(20, "@95% goal", davisHalf), kind: "workout" }, threshold(2000, 10)],
     [racePaceStep, threshold(3000, 12)],

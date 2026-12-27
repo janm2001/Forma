@@ -1,10 +1,11 @@
-import { bakken, davisEvents, rubio } from "../sources";
-import { type Program, racePaceStep } from "../workout";
+import { bakken, davisEvents, marcus, rubio } from "../sources";
+import { type Program, racePaceStep, type Workout } from "../workout";
 import {
   block,
   faster,
   fasterHills,
   near,
+  nextOf,
   slower,
   speed,
   steps,
@@ -19,6 +20,24 @@ const plus3k = [
   thresholdPlus("5x1km @threshold", "5x300m @3k 90s jog", bakken),
   thresholdPlus("5x1km @threshold", "6x300m @3k 90s jog", bakken),
 ] as const;
+const endurances: Workout[] = [
+  near("6x800m @95% goal 2min jog"),
+  near("8x800m @95% goal 2min jog"),
+];
+const breakdown =
+  "1x500m @1500m 3min jog after last, 1x300m @800m 3min jog after last, 1x200m @120% goal";
+const speeds: Workout[] = [
+  speed("6x500m @105% goal 150s jog"),
+  {
+    ...speed(
+      `1x1km @goal 3min jog after last, ${breakdown} 3min jog after last, ${breakdown}`,
+      marcus,
+      "1 km + 2×(500, 300, 200 m)",
+    ),
+    note: "Jonathan Marcus starts with this one, before a second 1 km rep.",
+  },
+];
+
 export const program3k: Program = {
   thresholdKm: 9,
   racePace: steps(rubio, [
@@ -27,6 +46,8 @@ export const program3k: Program = {
     "5x800m @goal 150s jog",
     "4x1km @goal 3min jog",
   ]),
+  endurance: endurances,
+  speed: speeds,
   thresholdPlus: [
     ...plus3k,
     // Four days before a race, both parts close to 3K pace.
@@ -44,13 +65,16 @@ export const program3k: Program = {
     ],
     [slower("5x1km @10k 90s jog"), fasterHills(18), plus3k[0]],
   ],
+  // The endurance session is further from the race than the speed one.
   specific: [
     [tuneUp("4x800m")],
     [racePaceStep, threshold(1000, 6)],
-    [speed("6x500m @105% goal 150s jog"), threshold(2000, 6)],
+    [nextOf("speed", speeds), threshold(2000, 6)],
     [threshold(1000, 6), racePaceStep],
-    [racePaceStep, threshold(2000, 7)],
-    [near("8x800m @95% goal 2min jog"), threshold(1000, 7)],
+    [nextOf("endurance", endurances), threshold(2000, 7)],
+    [racePaceStep, threshold(1000, 7)],
+    [nextOf("speed", speeds), threshold(2000, 7)],
+    [racePaceStep, threshold(1000, 7)],
   ],
   blocks: {
     supportive: block("5x1km @threshold 60s jog", "10x200m @110% 3k 90s jog"),

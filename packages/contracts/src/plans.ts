@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { gapSchema } from "./gaps";
 import { phaseSchema } from "./principles";
 import { paceRaceSchema, plannedRaceSchema, raceDistanceM, raceTimesSchema } from "./races";
 import {
@@ -233,6 +234,8 @@ export const plansSchema = z.object({
   // Weekly distance from imported runs, to fill in the form.
   recent: recentKmSchema.nullable(),
   easierWeek: easierWeekSchema.nullable(),
+  // The most important one.
+  gap: gapSchema.nullable(),
   // Null without saved race times.
   fitness: fitnessCheckSchema.nullable(),
 });

@@ -8,7 +8,9 @@ import {
   editDaySchema,
   editTimesSchema,
   type PlanSettings,
+  type PutOffGap,
   planSettingsSchema,
+  putOffGapSchema,
   type SwapDays,
   swapDaysSchema,
 } from "@forma/contracts";
@@ -53,6 +55,25 @@ export class PlansController {
   @HttpCode(200)
   answerFitness(@Body(new ZodPipe(answerFitnessSchema)) answer: AnswerFitness) {
     return this.plans.answerFitness(answer);
+  }
+
+  /** Puts a question about missing work off. */
+  @Post("gap")
+  @Action("edit")
+  @HttpCode(200)
+  putOffGap(@Body(new ZodPipe(putOffGapSchema)) answer: PutOffGap) {
+    return this.plans.putOffGap(answer);
+  }
+
+  /** Opens a draft with the missing work. */
+  @Post(":id/gap")
+  @Action("edit")
+  @HttpCode(200)
+  closeGap(
+    @Param("id", ParseUUIDPipe) id: string,
+    @Body(new ZodPipe(approvePlanSchema)) { revision }: ApprovePlan,
+  ) {
+    return this.plans.closeGap(id, revision);
   }
 
   /** Opens a draft with an easier coming week. */
