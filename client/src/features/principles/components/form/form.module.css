@@ -41,6 +41,30 @@
   color: var(--muted);
   font-size: 14px;
 }
+.effect {
+  margin-top: 22px;
+}
+.effect p {
+  margin: 6px 0 0;
+}
+.effect ul {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.effect li {
+  display: grid;
+  grid-template-columns: 64px 1fr;
+  padding: 5px 0;
+  border-top: var(--border);
+  font-size: 15px;
+}
+.effect li span:first-child {
+  color: var(--muted);
+}
+.effect[aria-busy="true"] :is(p, ul) {
+  opacity: 0.6;
+}
 .source {
   display: flex;
   flex-wrap: wrap;

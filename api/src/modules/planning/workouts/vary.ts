@@ -72,6 +72,23 @@ function otherReps(workout: Workout): Workout[] {
     .map(({ otherM, reps }) => ({ ...workout, text: thresholdReps(reps, otherM) }));
 }
 
+const shortReps = /\b(\d+)x400m @threshold/;
+const usualReps = 20;
+/** The first time with many 400 m reps has 20, so the athlete can get used to it. */
+function startWithUsualReps(workouts: Workout[], kept: string[]) {
+  const repsOf = (text: string) => Number(shortReps.exec(text)?.[1] ?? 0);
+  let isUsed = kept.some((text) => repsOf(text) >= usualReps);
+  return workouts.map((workout) => {
+    const { text, own } = workout;
+    const reps = repsOf(text);
+    const isTooMany = reps > usualReps && !isUsed && !own;
+    isUsed ||= reps >= usualReps;
+    return isTooMany
+      ? { ...workout, text: text.replace(/\d+x400m/, `${usualReps}x400m`) }
+      : workout;
+  });
+}
+
 /**
  * Changes workouts that would come back unchanged. Toward the race specific phase they grow, so the
  * last one keeps its size. In that phase they get smaller, except race pace, which always grows.
@@ -100,5 +117,5 @@ export function varyWorkouts(planned: Planned[], kept: string[], paces: Paces): 
     used.add(keyOf(chosen));
     result[i] = chosen;
   }
-  return result;
+  return startWithUsualReps(result, kept);
 }

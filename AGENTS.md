@@ -138,7 +138,7 @@ The planner in `api/src/modules/planning` builds a complete dated plan from the 
 | `principles/` | `decisions.ts` answers from the principles that are on. The athlete's own approach decides, then Davis, Canova and Bakken. `rules.ts` finds the ones that disagree. |
 | `paces/` | `paces.ts` has percent of pace, controlled threshold, symbolic paces such as `@goal`, `@800m` or `@95% 10k`, and the pace for any race length. `legend.ts` says what each pace of a plan stands for. |
 | `workouts/` | `programs/` has one file of workouts per race, with their sources. `vary.ts` makes a smaller or other version of a workout that is already in the plan. `options.ts` lists the workouts the athlete can pick. |
-| `builder/` | `build-plan.ts` runs the steps. `weeks.ts` sets phases, weekly kilometres and the workouts of each week. `schedule.ts` finds the best weekdays, different from the week before, among layouts that respect recovery. `place-workouts.ts` and `fill-week.ts` add the special block, easy days and the final days with their reasons. |
+| `builder/` | `build-plan.ts` runs the steps. `weeks.ts` sets phases, weekly kilometres and the workouts of each week. `schedule.ts` finds the best weekdays, different from the week before, among layouts that respect recovery. `build-up.ts` makes a long run easier when nothing leads up to it. `place-workouts.ts` and `fill-week.ts` add the special block, easy days and the final days with their reasons. |
 | `edits/` | Changing or swapping days, new race times and an easier week |
 | `checks/` | `check-plan.ts` collects every rule or principle the finished plan misses |
 | `analysis/` | `completed.ts` says what happened on each past day and when next week should be easier. `fitness.ts` finds race times that recent races and threshold workouts point to. `intensity.ts` has running time by effort and `recent-km.ts` what the imported runs show. `present-plan.ts` puts the answer together. |
@@ -168,6 +168,10 @@ The planner in `api/src/modules/planning` builds a complete dated plan from the 
 20. Forma only suggests new race times or an easier week. The athlete decides, and both open a draft. Never suggest more training than planned.
 21. Fitness ignores RPE, because it follows from the type of run, and treadmill workouts, because their distance is an estimate. Slower times need a race and the workouts to agree.
 22. The intensity table gives no verdict, because no principle sets a limit.
+23. The race specific phase of the 10K and the half marathon is filled in order: race pace, threshold reps, then speed. The 10K has at most one continuous run there. A long run close to race pace needs similar runs before it.
+24. Phase lengths follow John Davis: 6/4/6 weeks in 16 and 8/6/6 in 20. A shorter plan never takes its missing weeks only from the general phase, except for the 1500 m.
+25. Weekly kilometres rise at most 10% above the highest week before, or 5 km for small weeks. `mostAfter` in `weeks.ts` holds this limit for the builder and the check.
+26. The race supportive phase of the 10K and the half marathon has speed close to its end, so a short phase keeps it. A race shorter than the goal race counts as speed.
 
 Plans have two models. `TrainingPlan` has a state (draft, approved or archived), a revision and the settings: races, goal time, times the athlete can run now and weekly kilometres. Older plans still hold workout days, which are ignored. `PlanDay` is one day, or one part of a special block or a day with an evening run. They replace the proposed TrainingBlock and Race for now. `TrainingSettings` is one row with the weekly kilometres, cross-training and the times the athlete can run now. The plan form and Settings both save it, and a plan keeps its own copy. PlannedSession remains the record of what was sent.
 

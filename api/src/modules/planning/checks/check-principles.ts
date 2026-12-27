@@ -1,5 +1,6 @@
 import type { Phase, PlanCheck, Training } from "@forma/contracts";
-import { monday } from "../../../common/dates";
+import { daysBetween, monday } from "../../../common/dates";
+import { afterRace, metresOf } from "../builder/plan-context";
 import type { Ruled } from "../principles/decisions";
 import { type Counted, phaseNames, phases, samePresence } from "../principles/rules";
 import { trainingOf } from "./read-training";
@@ -21,9 +22,19 @@ function winnerOf(plan: ReviewedPlan, own: string, deciding: (string | undefined
 
 /** Whether the plan has a kind of training as often as a principle asks. */
 function checkPresence(plan: ReviewedPlan, training: Training, value: Counted, phase: Phase) {
-  const { goal } = plan.context;
+  const { goal, settings, decide } = plan.context;
+  // A race shorter than the goal race is speed work too, as John Davis counts it.
+  const isFastRace = (date: string) =>
+    settings.races.some(
+      (race) =>
+        race.localDate === date && metresOf(race, plan.context) < metresOf(goal, plan.context),
+    );
   const matches = inPhase(plan, phase).filter(
-    (day) => day.part === 1 && trainingOf(day, goal.race).includes(training),
+    (day) =>
+      // The speed of a special block is often in the afternoon.
+      (day.part === 1 || (training === "speed" && day.kind === "block")) &&
+      (trainingOf(day, goal.race).includes(training) ||
+        (training === "speed" && value !== 0 && isFastRace(day.localDate))),
   );
   const [where, name] = [phaseNames[phase], trainingNames[training]];
   if (value === 0)
@@ -31,9 +42,18 @@ function checkPresence(plan: ReviewedPlan, training: Training, value: Counted, p
   if (!matches.length) return `${where} has no ${name.replace(/^an? /, "")}.`;
   // A special block happens once, not every week.
   if (value === "include" || training === "specialBlock") return null;
+  // The easy days after a race can reach into the next week, which then has room for less.
+  const isAfterRace = (start: string) =>
+    settings.races.some((race) => {
+      const days = daysBetween(race.localDate, start);
+      return days > 0 && days <= afterRace(race, decide.recovery(phase), plan.context);
+    });
   const normal = [...plan.weeks].filter(
-    ([, week]) =>
-      week[0]?.phase === phase && isFull(week) && !week.some(({ kind }) => kind === "race"),
+    ([start, week]) =>
+      week[0]?.phase === phase &&
+      isFull(week) &&
+      !isAfterRace(start) &&
+      !week.some(({ kind }) => kind === "race"),
   );
   const enough = normal.filter(
     ([start]) => matches.filter(({ localDate }) => monday(localDate) === start).length >= value,
@@ -119,14 +139,20 @@ function missedEasyRun(plan: ReviewedPlan, key: string, rule: RuledBy<"easyRun">
 }
 
 function missedPhaseWeeks(plan: ReviewedPlan, key: string, rule: RuledBy<"phaseWeeks">) {
-  const problems = phases.flatMap((phase) => {
+  const decided = phases.flatMap((phase) => {
     const wanted = plan.context.decide.phaseWeeks(phase)?.key === key ? rule.phases[phase] : null;
     const weeks = new Set(inPhase(plan, phase).map(({ localDate }) => monday(localDate))).size;
-    return wanted === null || weeks === wanted
-      ? []
-      : [`${phaseNames[phase]} has ${plural(weeks, "week")} instead of ${wanted}.`];
+    return wanted === null ? [] : [{ phase, wanted, weeks }];
   });
-  return problems.length ? problems.join(" ") : null;
+  // A longer plan gives its extra weeks to a phase, which breaks nothing.
+  if (decided.every(({ wanted, weeks }) => weeks >= wanted)) return null;
+  const sum = (values: number[]) => values.reduce((total, value) => total + value, 0);
+  const wanted = sum(decided.map((item) => item.wanted));
+  const weeks = sum(decided.map((item) => item.weeks));
+  const lengths = decided.map((item) => `${phaseNames[item.phase]} ${item.weeks}`).join(", ");
+  return weeks < wanted
+    ? `The plan has ${plural(weeks, "week")} for the ${wanted} of this principle, so its phases are shorter: ${lengths}.`
+    : `The phases have other lengths: ${lengths}.`;
 }
 
 /** Says why a principle that is on is not followed. */

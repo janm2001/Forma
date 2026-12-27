@@ -20,6 +20,16 @@ function toPrinciple({ key, title, text, active, revision, content }: CoachingPr
   return { key, title, text, active, revision, ...contentSchema.parse(content) };
 }
 
+/** A principle that is on needs a rule the planner can follow. */
+export function checkComplete(edit: PrincipleEdit) {
+  const missing = edit.active ? missingFrom(edit) : [];
+  if (missing.length)
+    throw new ConflictException({
+      code: "incompletePrinciple",
+      message: `To turn this on, add ${missing.join(", and ")}.`,
+    });
+}
+
 @Injectable()
 export class PrinciplesService {
   constructor(@Inject(Database) private readonly database: Database) {}
@@ -37,14 +47,7 @@ export class PrinciplesService {
 
   async save(key: string, edit: PrincipleEdit): Promise<Principle> {
     const { title, text, active, revision, source, link, races, rule } = edit;
-    if (active) {
-      const missing = missingFrom(edit);
-      if (missing.length)
-        throw new ConflictException({
-          code: "incompletePrinciple",
-          message: `To turn this on, add ${missing.join(", and ")}.`,
-        });
-    }
+    checkComplete(edit);
     const content = { source, link, races: [...new Set(races)], rule };
     const data = { title, text, active, content };
     return this.database.run(async (db) => {

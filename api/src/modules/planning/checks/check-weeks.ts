@@ -1,7 +1,7 @@
 import type { PlanCheck } from "@forma/contracts";
 import type { StoredDay } from "../builder/plan-context";
 import { counts } from "../builder/schedule";
-import { layWeeks } from "../builder/weeks";
+import { layWeeks, mostAfter } from "../builder/weeks";
 import { durationOf, readWorkout, runningM } from "../paces/paces";
 import { isOnSide } from "./read-training";
 import { isFull, type ReviewedPlan } from "./reviewed-plan";
@@ -62,7 +62,7 @@ function checkSides(week: StoredDay[], { program, goal }: Context): string[] {
     .map((side) => `This week has no workout ${side} than race pace.`);
 }
 
-/** Weekly kilometres above the highest week, or much above every week before. */
+/** Weekly kilometres above the highest week, or more than the planner allows after the weeks before. */
 function checkIncrease(week: StoredDay[], highestKm: number, context: Context): string[] {
   const { settings, goal } = context;
   const km = kmOf(week);
@@ -71,7 +71,8 @@ function checkIncrease(week: StoredDay[], highestKm: number, context: Context): 
     return [
       `This week has ${Math.round(km)} km, above your highest week of ${settings.highestWeekKm} km.`,
     ];
-  return km > highestKm * 1.15
+  // Whole workouts can add a few kilometres to the target.
+  return km > mostAfter(highestKm) * 1.05
     ? [`Weekly distance goes up from ${Math.round(highestKm)} to ${Math.round(km)} km.`]
     : [];
 }

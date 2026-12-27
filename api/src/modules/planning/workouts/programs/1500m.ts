@@ -52,6 +52,6 @@ export const program1500m: Program = {
   ],
   blocks: {
     supportive: block("6x800m @90% 1500m 2min jog", "4x400m @105% 1500m 6min jog", canova),
-    specific: block("5x600m @goal 3min jog", "10x200m @110% goal 2min jog"),
+    specific: block("6x600m @95% goal 150s jog", "10x200m @110% goal 2min jog"),
   },
 };

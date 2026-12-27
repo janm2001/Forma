@@ -16,19 +16,41 @@ export interface PlanWeek {
   races: PlannedRaceEntry[];
 }
 
-/** Splits the weeks into phases, backward from the race. */
+/** The most kilometres a week can have: 10% above the highest week before it, or 5 km for small weeks. */
+export const mostAfter = (highestKm: number) => Math.max(highestKm * 1.1, highestKm + 5);
+
+/** John Davis splits 16 weeks this way. */
+const usualWeeks: Record<Phase, number> = { general: 6, supportive: 4, specific: 6 };
+
+/**
+ * Splits the weeks into phases, as John Davis does. The specific phase comes first and takes at most
+ * 40% of a short plan. The general and the supportive phase share the rest.
+ */
 function phaseLengths(weeks: number, { decide, goal }: PlanContext) {
-  let specific = decide.phaseWeeks("specific")?.value ?? 6;
+  const wanted = (phase: Phase, usual = usualWeeks[phase]) =>
+    decide.phaseWeeks(phase)?.value ?? usual;
+  const specific = wanted("specific");
   // The 1500 m needs the most time for speed, so a shorter plan loses general weeks first.
-  let supportive =
-    decide.phaseWeeks("supportive")?.value ??
-    (goal.race === "1500m" ? 6 : Math.min(6, Math.max(4, Math.round((weeks - specific) * 0.45))));
-  if (specific + supportive > weeks) {
-    // Without general weeks, the other two share a short plan.
-    specific = Math.max(2, Math.round((weeks * specific) / (specific + supportive)));
-    supportive = weeks - specific;
+  if (goal.race === "1500m") {
+    const supportive = wanted("supportive", 6);
+    const both = specific + supportive;
+    if (both <= weeks) return { specific, supportive, general: weeks - both };
+    const shorter = Math.min(weeks, Math.max(2, Math.round((weeks * specific) / both)));
+    return { specific: shorter, supportive: weeks - shorter, general: 0 };
   }
-  return { specific, supportive, general: weeks - specific - supportive };
+  const general = wanted("general");
+  const supportive = wanted("supportive");
+  const isShort = general + supportive + specific > weeks;
+  // Under 8 weeks there is no time for a general phase.
+  const noGeneral = isShort && weeks < 8;
+  const most = Math.min(weeks, Math.max(2, Math.round(weeks * (noGeneral ? 0.6 : 0.4))));
+  const last = isShort ? Math.min(specific, most) : specific;
+  const rest = weeks - last;
+  if (noGeneral) return { specific: last, supportive: rest, general: 0 };
+  const share = supportive / Math.max(1, general + supportive);
+  // More than 6 supportive weeks need a principle. The other weeks are general.
+  const middle = Math.min(Math.max(6, supportive), Math.round(rest * share));
+  return { specific: last, supportive: middle, general: rest - middle };
 }
 
 function generalWeek(
@@ -44,7 +66,8 @@ function generalWeek(
     generalSteady && index % 3 === 2
       ? generalSteady[index < 3 ? 0 : 1]
       : threshold(longReps ? 3000 : 2000, km),
-    threshold(index % 2 ? 400 : 1000, Math.min(12, km)),
+    // 20 reps of 400 m come here, and 25 in the race supportive phase.
+    index % 2 ? threshold(400, Math.min(8, km)) : threshold(1000, Math.min(12, km)),
     // Hills grow from 8 to 16 reps here, and to 20 in the race supportive phase.
     index % 2
       ? fartlek
@@ -149,6 +172,7 @@ export function layWeeks(context: PlanContext): PlanWeek[] {
   const early = weekday(goal.localDate) < 4 ? 1 : 0;
   const lengths = phaseLengths(total - early, context);
   const size = Math.min(1, Math.max(0.5, highestWeekKm / 80));
+  let highestKm = currentWeekKm;
 
   const weeks = Array.from({ length: total }, (_, index): PlanWeek => {
     const toRace = total - early - 1 - index;
@@ -179,15 +203,20 @@ export function layWeeks(context: PlanContext): PlanWeek[] {
     // The race week has its own kilometres, so the specific phase ends one week earlier.
     const steps = lengths[phase] - (phase === "specific" ? 2 : 1);
     let targetKm = from + (top - from) * (steps > 0 ? Math.min(1, position / steps) : 1);
+    // The rise goes on in the next phase when this one is too short for it.
+    targetKm = Math.min(targetKm, mostAfter(highestKm));
     if (easier) targetKm *= 0.85;
     if (toRace <= 0) targetKm = (highestWeekKm * decide.raceWeek().value) / 100;
     if (important) targetKm *= 0.85;
+    highestKm = Math.max(highestKm, targetKm);
 
     let slots: Workout[] = [];
     if (phase === "general")
       slots = generalWeek(program, position, lengths.general, easier ? 0.8 : 1);
     else if (toRace >= 0) slots = rowOf(program[phase], toEnd);
-    slots = follow(slots, phase, context).map((slot) => resize(slot, size));
+    // Below 60 km the workouts would leave no room for easy running.
+    const weekSize = Math.min(size, Math.max(0.5, targetKm / 60));
+    slots = follow(slots, phase, context).map((slot) => resize(slot, toRace > 0 ? weekSize : size));
     // Before the specific phase a race takes the place of the hardest workout. When both sides of
     // race pace have one, that is the side of the race itself.
     if (races.length && phase !== "specific") {

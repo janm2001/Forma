@@ -1,5 +1,5 @@
-import type { JournalEntry, Principle } from "@forma/contracts";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import type { JournalEntry, Principle, PrincipleEffectAnswer } from "@forma/contracts";
+import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { request } from "@/shared/api/request";
 
 const queryKey = ["principles"];
@@ -26,4 +26,24 @@ export function useShowPrinciple() {
         ? all.map((entry) => (entry.key === principle.key ? { ...entry, ...principle } : entry))
         : [...all, { ...principle, disagreements: [] }],
     );
+}
+
+/** What an edit would do to a new draft. Reads nothing without an edit. */
+export function useEffectOf(key: string, body: string | null) {
+  return useQuery<PrincipleEffectAnswer>({
+    queryKey: ["principles", "effect", key, body],
+    queryFn: ({ signal }) =>
+      request(`/api/planning/principles/${key}/effect`, "preview", {
+        method: "POST",
+        body,
+        signal,
+      }),
+    enabled: body !== null,
+    placeholderData: keepPreviousData,
+    // Other principles and the plan change the answer too.
+    staleTime: 0,
+    gcTime: 0,
+    refetchInterval: false,
+    refetchOnReconnect: false,
+  });
 }
