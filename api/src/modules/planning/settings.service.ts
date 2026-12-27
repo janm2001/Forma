@@ -24,19 +24,25 @@ export const fromPlan = ({
   timesS,
 }: PlanSettings): TrainingSettings => ({ currentWeekKm, highestWeekKm, crossTraining, timesS });
 
-/** Saves new race times of a plan in Settings too. The weeks in Settings stay. */
-export async function keepTimes(tx: Prisma.TransactionClient, plan: PlanSettings) {
-  const values = fromPlan(plan);
+/** Saves values and keeps everything else in the row, such as the last answer about fitness. */
+export async function storeSettings(
+  tx: Prisma.TransactionClient,
+  values: TrainingSettings,
+  change: Partial<TrainingSettings> = values,
+) {
   const row = await tx.trainingSettings.findUnique({ where: { id } });
   await tx.trainingSettings.upsert({
     where: { id },
     create: { id, values },
     update: {
-      values: { ...values, ...Object(row?.values), timesS: plan.timesS },
+      values: { ...values, ...Object(row?.values), ...change },
       revision: { increment: 1 },
     },
   });
 }
+/** Saves new race times of a plan in Settings too. The weeks in Settings stay. */
+export const keepTimes = (tx: Prisma.TransactionClient, plan: PlanSettings) =>
+  storeSettings(tx, fromPlan(plan), { timesS: plan.timesS });
 
 /** Values to start from before the first save: the current plan, or else the imported runs. */
 async function suggested(
@@ -86,10 +92,15 @@ export class SettingsService {
 
   async save({ revision, values }: SettingsEdit): Promise<Settings> {
     await this.database.run(async (db) => {
+      const row = await db.trainingSettings.findUnique({ where: { id } });
+      const { fitnessAnsweredOn } = Object(row?.values);
       const { count } = revision
         ? await db.trainingSettings.updateMany({
             where: { id, revision },
-            data: { values, revision: { increment: 1 } },
+            data: {
+              values: { ...values, ...(fitnessAnsweredOn && { fitnessAnsweredOn }) },
+              revision: { increment: 1 },
+            },
           })
         : await db.trainingSettings.createMany({ data: { id, values }, skipDuplicates: true });
       if (!count)

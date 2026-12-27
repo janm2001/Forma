@@ -68,6 +68,8 @@ export function PrincipleForm({
   const [pending, start] = useTransition();
   const form = useRef<HTMLFormElement>(null);
   const url = link.trim();
+  // Only the rule reaches a plan, so new numbers in the text alone would change nothing.
+  const onlyText = !!rule && text.trim() !== entry.text.trim() && rule === entry.rule;
   const badLink = !!url && !/^https?:\/\/\S+$/.test(url);
 
   function edit<T>(set: (value: T) => void) {
@@ -225,7 +227,9 @@ export function PrincipleForm({
               {pending
                 ? "Saving…"
                 : dirty
-                  ? "Unsaved changes."
+                  ? onlyText
+                    ? "Unsaved changes. Plans follow the numbers, not the text."
+                    : "Unsaved changes."
                   : active
                     ? "On. Your plans will follow this."
                     : rule

@@ -1,4 +1,4 @@
-import { type Plan, paceRaceSchema } from "@forma/contracts";
+import { type FitnessCheck, type Plan, paceRaceSchema } from "@forma/contracts";
 import { useState } from "react";
 import {
   readTimes,
@@ -13,9 +13,10 @@ import { useUnsavedWarning } from "@/shared/unsaved";
 import { editTimes } from "./actions";
 import styles from "./planner.module.css";
 import { usePlanChange } from "./queries";
+import { Evidence } from "./suggestions";
 
 /** The paces behind the plan. New times change every coming workout. */
-export function Paces({ plan }: { plan: Plan }) {
+export function Paces({ plan, fitness }: { plan: Plan; fitness: FitnessCheck | null }) {
   const { settings, pacesSPerKm, goalPaceSPerKm } = plan;
   const [editing, setEditing] = useState(false);
   const goal = settings.races.find((race) => race.priority === "A");
@@ -48,6 +49,12 @@ export function Paces({ plan }: { plan: Plan }) {
             <button type="button" onClick={() => setEditing(true)}>
               New race times
             </button>
+          )}
+          {fitness && (
+            <details className={styles.evidenceList}>
+              <summary>What your recent runs say</summary>
+              <Evidence fitness={fitness} />
+            </details>
           )}
         </>
       )}

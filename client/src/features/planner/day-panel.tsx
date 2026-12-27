@@ -18,6 +18,7 @@ import {
 } from "./format";
 import styles from "./planner.module.css";
 import { usePlanChange } from "./queries";
+import { Result } from "./results";
 
 const eveningKm = 8;
 
@@ -126,6 +127,7 @@ export function DayPanel({
   const isDraft = plan.state === "DRAFT";
   // An approved plan is final. Adjust plan opens a draft of it.
   const canChange = isDraft && kind !== "race" && localDate >= today;
+  const result = plan.results.find((item) => item.localDate === localDate);
   const oneKm = oneRunKm(parts, plan);
   const edited = parts.some((part) => part.edited);
   const status = edited ? "Changed by you" : isDraft ? "Draft" : "Planned";
@@ -191,6 +193,7 @@ export function DayPanel({
           </p>
         )
       )}
+      {result && <Result result={result} parts={parts} />}
       {!canChange && openToday && <div className={styles.links}>{openToday}</div>}
       {canChange && !form && (
         <div className={styles.steps}>

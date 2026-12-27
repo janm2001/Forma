@@ -138,7 +138,11 @@ The planner in `api/src/modules/planning` builds a complete dated plan from the 
 | `place-workouts.ts`, `fill-week.ts`, `build-plan.ts` | Special block, easy days and the final days with their reasons |
 | `settings.service.ts`, `recent-km.ts` | Weekly kilometres, cross-training and race times from Settings, and what the imported runs show |
 | `legend.ts` | What each pace of a plan stands for, for the exported schedule |
+| `vary.ts` | A smaller or other version of a workout that is already in the plan |
 | `check-plan.ts` | Every rule or principle the finished plan misses |
+| `fitness.ts` | Race times that recent races and threshold workouts point to |
+| `completed.ts` | What happened on each past day, and when next week should be easier |
+| `intensity.ts` | Running time by effort, planned and done |
 
 ### Rules to keep
 
@@ -159,10 +163,15 @@ The planner in `api/src/modules/planning` builds a complete dated plan from the 
 15. Cross-training is off unless the athlete asks for it. It replaces easy runs with the same time, first after hard work, and never a workout, the day before a race or the last week. The replaced kilometres never move to other days. Always show running kilometres and total training time separately, and never count cross-training as kilometres.
 16. An easy double becomes one run with the kilometres of both, up to the longest easy run. Changing a workout never leaves a second run the athlete didn’t ask to keep.
 17. The exported schedule and its legend read the paces from the workout texts, so they always match the plan.
+18. No workout appears twice in the same size. `vary.ts` only changes the main set, never the kind of day. The athlete's own lists and edited days stay as written, and **Check** names their repeats.
+19. Ladders get faster as reps get shorter, from 110% for 600 m to 115% for 200 m. Never use one percent for a whole ladder.
+20. Forma only suggests new race times or an easier week. The athlete decides, and both open a draft. Never suggest more training than planned.
+21. Fitness ignores RPE, because it follows from the type of run, and treadmill workouts, because their distance is an estimate. Slower times need a race and the workouts to agree.
+22. The intensity table gives no verdict, because no principle sets a limit.
 
 Plans have two models. `TrainingPlan` has a state (draft, approved or archived), a revision and the settings: races, goal time, times the athlete can run now and weekly kilometres. Older plans still hold workout days, which are ignored. `PlanDay` is one day, or one part of a special block or a day with an evening run. They replace the proposed TrainingBlock and Race for now. `TrainingSettings` is one row with the weekly kilometres, cross-training and the times the athlete can run now. The plan form and Settings both save it, and a plan keeps its own copy. PlannedSession remains the record of what was sent.
 
-Left out until requested: marathon plans, double threshold days, comparing planned with completed runs, changing a plan from how workouts went, and sending more than today's workout.
+Left out until requested: marathon plans, double threshold days, storing links between planned days and runs, changing an approved plan without asking, importing cross-training, and sending more than today's workout.
 
 ## Garmin integration
 
@@ -179,6 +188,12 @@ Keep reading and publishing independent. The capability check below is based on 
 
 - The Garmin Personal API leaves notes out. Read them from Intervals.icu, matched by Garmin activity ID, and only fill in empty ones.
 - A treadmill distance is an estimate. `activities/treadmill.ts` corrects it from the pace in the notes, or from a distance corrected in Garmin, when a run is read. Never write the correction into SourceLap.
+- An import reads 90 days or one year, never more. Older runs say little about the athlete's training now.
+- One import runs at a time, in the background, from the newest run back. It answers at once and keeps its progress in memory. Garmin gives no numbers for its limit. About 100 requests a minute were measured in December 2026, so `garmin.service.ts` stays at 80. A rate limit makes the import wait, then stop with what is saved. Never raise the pace without measuring again.
+- Garmin marks almost no races. `activities/races.ts` finds them by distance and time against the times in Settings: within 5% is a race, up to 10% is a question for the athlete. Heart rate doesn't tell races apart.
+- `activities/effort.ts` sets the RPE by type of run when a run is first saved or gets its type: threshold 7, or 8 with reps up to 1 km or 3 min, hills and fartlek 9, races 10. Others keep Garmin's value. An RPE the athlete entered always stays.
+- A workout whose middle rep is slower than 4:00/km was run with a slower group. `hasSlowReps` in `activities/summary.ts` leaves it out of variations, suggestions and planned workouts, unless the athlete chose a type. The type `group` leaves out any run. Its kilometres and easy time count. An uncorrected treadmill pace never decides this.
+- Page every list of runs. Load laps only for the runs that need them.
 - Allow overlapping date ranges. Upsert on Garmin ID and check the file hash across upload paths. Confirm uncertain matches using sport, start and duration. Keep unplanned activities. Never merge by date alone.
 - Decode laps in order. Auto Lap, manual splits and workout steps can differ. Use reliable step information where available. Mark uncertain intervals `unknown` and allow corrections. Keep summary-only runs if laps are missing.
 - Write the activity and intervals in one short transaction. On retry preserve corrections, RPE, notes and confirmed links. Never replace detailed reps with a summary.

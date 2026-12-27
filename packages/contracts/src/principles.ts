@@ -45,6 +45,8 @@ export const principleRuleSchema = z.discriminatedUnion("affects", [
     // Share of the highest weekly distance at the start and end of the phase.
     affects: z.literal("mileage"),
     phases: perPhase(z.strictObject({ startPercent: percent, endPercent: percent })),
+    // The same share for the week of the A race. Older principles have none.
+    raceWeekPercent: percent.optional(),
   }),
   z.strictObject({
     affects: z.literal("easyDays"),

@@ -137,9 +137,12 @@ export function calendarLabel(
   }
   const { main, effort: name } = headline(day);
   const effort = second ? `${name} + ${amount([second], unit)}` : name;
-  // 3-2-2-1 km and 2×(400, 300, 200 m) are too long for a phone.
-  const short = main.replace(/(\d-\d) km$/, "$1").replace(/(\d+)×\(.+\)/, "$1 ladders");
-  const [, reps, ending] = /^(\d+×\d+) (m)$/.exec(short) ?? [];
+  // 3-2-2-1 km, 2×(400, 300, 200 m) and 2×(6×500 m) are too long for a phone.
+  const short = main
+    .replace(/(\d-\d) km$/, "$1")
+    .replace(/(\d+)×\([^)]*,.*\)/, "$1 ladders")
+    .replace(/(\d+×)\((\d+×\d+ m)\)/, "$1$2");
+  const [, reps, ending] = /^((?:\d+×)+\d+) (m)$/.exec(short) ?? [];
   return { main: reps ?? short, ending, effort };
 }
 

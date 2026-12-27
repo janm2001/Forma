@@ -414,6 +414,167 @@
   text-decoration: none;
 }
 
+/* Suggestions from finished runs. */
+.suggestion {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 28px;
+  padding: 18px;
+  border-top: var(--border);
+  border-left: 3px solid var(--plot);
+}
+.suggestion > div {
+  flex: 1 1 420px;
+}
+.suggestion h2 {
+  margin: 0 0 4px;
+  font-size: 20px;
+  font-weight: 700;
+}
+.suggestion form {
+  width: 100%;
+}
+.evidence {
+  width: 100%;
+  max-width: 760px;
+  margin: 8px 0 16px;
+  border-spacing: 0;
+  text-align: left;
+}
+.evidence :is(th, td) {
+  padding: 8px 14px 8px 0;
+  border-bottom: var(--border);
+  font-weight: 400;
+}
+.evidence thead th {
+  color: var(--muted);
+}
+.evidenceList {
+  margin-top: 14px;
+}
+.evidenceList summary {
+  min-height: 44px;
+  cursor: pointer;
+}
+
+/* Running time by effort. One hue, because the efforts have an order. */
+.planner {
+  --effort-easy: #6f434b;
+  --effort-threshold: #a34455;
+  --effort-race: #e0586a;
+  --effort-faster: #f8b3bb;
+}
+:global([data-mode="light"]) .planner {
+  --effort-easy: #d79aa4;
+  --effort-threshold: #c55a6d;
+  --effort-race: #a01f36;
+  --effort-faster: #5c1020;
+}
+.planner [data-zone="easy"] {
+  background: var(--effort-easy);
+}
+.planner [data-zone="threshold"] {
+  background: var(--effort-threshold);
+}
+.planner [data-zone="racePace"] {
+  background: var(--effort-race);
+}
+.planner [data-zone="faster"] {
+  background: var(--effort-faster);
+}
+.explain {
+  max-width: 860px;
+  margin: 10px 0 14px;
+  color: var(--muted);
+}
+.effortTable {
+  width: 100%;
+  border-spacing: 0;
+  text-align: right;
+}
+.effortTable :is(th, td) {
+  padding: 8px 0 8px 18px;
+  border-bottom: var(--border);
+  font-weight: 400;
+  white-space: nowrap;
+}
+.effortTable th:first-child {
+  padding-left: 0;
+  text-align: left;
+}
+.effortTable th:nth-child(2),
+.effortTable td:nth-child(2) {
+  width: 50%;
+}
+.effortDone {
+  display: block;
+  color: var(--muted);
+}
+.effortBar {
+  display: flex;
+  gap: 2px;
+  height: 14px;
+  min-width: 2px;
+}
+.effortBar + .effortBar {
+  height: 8px;
+  margin-top: 3px;
+}
+.effortPart {
+  flex-basis: 0;
+  min-width: 2px;
+}
+.effortPart:last-child {
+  border-radius: 0 4px 4px 0;
+}
+.effortKey {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 4px;
+  border-radius: 2px;
+}
+.hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+/* Planned next to done. */
+.result {
+  margin-top: 14px;
+  padding: 12px 16px;
+  background: var(--surface);
+  border-left: 3px solid var(--secondary);
+}
+.result p {
+  margin: 0;
+}
+.result a {
+  display: inline-block;
+  padding: 8px 0 2px;
+}
+.key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 22px;
+  margin: -28px 0 28px;
+  color: var(--muted);
+  font-size: 15px;
+}
+.key b {
+  color: var(--ink);
+}
+.week b em {
+  color: var(--ink);
+  font:
+    700 15px Inter,
+    sans-serif;
+}
+
 /* Forms. */
 .field {
   display: grid;
@@ -549,6 +710,12 @@
 .section summary::-webkit-details-marker {
   display: none;
 }
+.section .evidenceList summary {
+  display: list-item;
+}
+.section .evidenceList summary::after {
+  content: none;
+}
 .section summary span {
   color: var(--muted);
 }
@@ -564,6 +731,9 @@
   gap: 4px 24px;
   border-top: var(--border);
   padding: 10px 0;
+}
+.section li p {
+  grid-column: 2;
 }
 .section li button {
   min-height: 24px;
@@ -685,7 +855,7 @@
     font-size: 24px;
   }
   /* Beside the number they would push it off the middle of a narrow day. */
-  .week b > :is(small, svg) {
+  .week b > :is(small, svg, em) {
     position: absolute;
     left: calc(100% + 2px);
     bottom: 5px;
@@ -739,5 +909,31 @@
   }
   .paces dt + dd {
     font-size: 22px;
+  }
+  .effortTable,
+  .effortTable :is(thead, tbody) {
+    display: block;
+  }
+  .effortTable tr {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    padding: 8px 0;
+    border-bottom: var(--border);
+  }
+  .effortTable :is(th, td) {
+    padding: 2px 0;
+    border: 0;
+    font-size: 13px;
+    text-align: left;
+  }
+  .effortTable :is(th:first-child, td:nth-child(2)) {
+    grid-column: 1 / -1;
+    width: auto;
+  }
+  .effortTable thead :is(th:first-child, th:nth-child(2)) {
+    display: none;
+  }
+  .key {
+    margin-top: 0;
   }
 }

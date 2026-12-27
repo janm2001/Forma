@@ -12,6 +12,7 @@ import {
   weekLoad,
 } from "./format";
 import styles from "./planner.module.css";
+import { resultLabels } from "./results";
 
 /** One row per week. On a phone the day panel opens under the chosen week. */
 export function Calendar({
@@ -42,6 +43,8 @@ export function Calendar({
         const end = addDays(start, 6);
         const inWeek = days.filter(({ localDate }) => localDate >= start && localDate <= end);
         const { km, time } = weekLoad(inWeek);
+        const done = plan.weeks.find(({ startsOn }) => startsOn === start)?.done;
+        const doneKm = done && `${Math.round(done.distanceM / 1000)} km`;
         // Both numbers always show. The unit decides which one stands out.
         const [main, other] = unit === "km" ? [km, time] : [time, km];
         return (
@@ -50,10 +53,11 @@ export function Calendar({
             className={styles.week}
             // On a phone the panel sits above these weeks.
             data-after={start > selected || undefined}
-            aria-label={`Week of ${shortDate(start)}, ${km} of running, ${time} of training`}
+            aria-label={`Week of ${shortDate(start)}, ${km} of running, ${time} of training${doneKm ? `, ${doneKm} done` : ""}`}
           >
             <p className={styles.km}>
               {main} <small>{other}</small>
+              {doneKm && <small>{doneKm} done</small>}
             </p>
             {weekdays.map((name, position) => {
               const localDate = addDays(start, position);
@@ -61,6 +65,8 @@ export function Calendar({
               const [day] = parts;
               if (!day) return <span key={name} />;
               const { main: label, ending, effort } = calendarLabel(parts, plan, unit);
+              const status = plan.results.find((item) => item.localDate === localDate)?.status;
+              const result = status && resultLabels[status];
               const isFirst = localDate.endsWith("-01") || (index === 0 && day === inWeek[0]);
               return (
                 <button
@@ -71,13 +77,18 @@ export function Calendar({
                   data-past={localDate < today || undefined}
                   aria-pressed={localDate === selected}
                   aria-current={localDate === today ? "date" : undefined}
-                  aria-label={`${longDate(localDate)}: ${dayTitle(parts, unit)}`}
+                  aria-label={`${longDate(localDate)}: ${dayTitle(parts, unit)}${result ? `, ${result.name.toLowerCase()}` : ""}`}
                   onClick={() => onSelect(localDate)}
                 >
                   <b>
                     {Number(localDate.slice(-2))}
                     {isFirst && <small>{month(localDate)}</small>}
                     {day.kind === "race" && <Flag />}
+                    {result && (
+                      <em data-status={status} title={result.name}>
+                        {result.sign}
+                      </em>
+                    )}
                   </b>
                   <span>
                     {label}

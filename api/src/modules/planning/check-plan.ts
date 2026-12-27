@@ -14,6 +14,7 @@ import { durationOf, easyPace, paceNames, readWorkout, runningM } from "./paces"
 import { programs, type Side } from "./progressions";
 import { type Counted, phaseNames, phases, samePresence } from "./rules";
 import { beforeBlock, counts, easyDaysAfter, isEasyDay } from "./schedule";
+import { mainSet } from "./vary";
 import {
   afterRace,
   beforeRace,
@@ -76,6 +77,11 @@ function isOnSide(day: StoredDay, side: Side, goal: PlannedRace) {
   return /(@|at)\s*\d\d(\.\d+)?\s*%/.test(`${day.title} ${day.text}`) || usesPace(day, longer);
 }
 
+const shortDate = new Intl.DateTimeFormat("en-GB", {
+  timeZone: "UTC",
+  day: "numeric",
+  month: "short",
+});
 const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? "" : "s"}`;
 const coaches: Record<PrincipleSource, string> = {
   own: "your own",
@@ -205,6 +211,22 @@ export function checkPlan(
     highest = Math.max(highest, km);
   }
 
+  const same = new Map<string, StoredDay[]>();
+  for (const day of days) {
+    if (isEasyDay(day.kind) || day.kind === "race" || day.kind === "tuneUp") continue;
+    const reps = mainSet(day.text, context.paces);
+    if (reps) same.set(reps, [...(same.get(reps) ?? []), day]);
+  }
+  for (const repeated of same.values()) {
+    const [first] = repeated;
+    if (!first || repeated.length < 2) continue;
+    const dates = repeated.map(({ localDate }) => shortDate.format(new Date(localDate)));
+    const last = dates.pop();
+    checks.push({
+      message: `${first.title} is in the plan ${repeated.length === 2 ? "twice" : `${repeated.length} times`}, on ${dates.join(", ")} and ${last}.`,
+    });
+  }
+
   const toGoal = ({ localDate }: { localDate: string }) => daysBetween(localDate, goal.localDate);
   const lastWork = events.some((day) => {
     const left = toGoal(day);
@@ -269,6 +291,12 @@ export function checkPlan(
             );
           })
           .map((phase) => other(decide.mileage(phase)?.key))
+          .concat(
+            typeof rule.raceWeekPercent === "number" &&
+              rule.raceWeekPercent !== decide.raceWeek().value
+              ? other(decide.raceWeek().key)
+              : undefined,
+          )
           .find(Boolean);
         return winner ? `${quoted(winner)} decides instead.` : null;
       }

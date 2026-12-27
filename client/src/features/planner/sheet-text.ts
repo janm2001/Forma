@@ -36,34 +36,58 @@ const recovery = new RegExp(
 const setup = /^\d+(?:\.\d+)?\s*(?:min|km|m|s)?\s*(?:wu|warm[ -]?up|cd|cool[ -]?down)$/i;
 
 interface Part {
-  work: string;
+  count: number;
+  // One rep, such as 500 m at 105% 10K.
+  rep: string;
   gap: string;
 }
+const line = ({ count, rep, gap }: Part) =>
+  `${count > 1 ? `${count}\u00a0×\u00a0` : ""}${rep}${gap && `, ${gap}`}`;
 function readPart(text: string): Part {
   const match = repeat.exec(text);
-  if (!match) return { work: text.replace(/(\d)\s*(km|min)\b/i, "$1\u00a0$2"), gap: "" };
+  if (!match)
+    return { count: 1, rep: text.replace(/(\d)\s*(km|min)\b/i, "$1\u00a0$2"), gap: "" };
   const [, count, amount = "", unit = "", pace] = match;
   const gap = recovery.exec(match.at(-1) ?? "");
   const [, gapAmount = "", gapUnit = "", kind = "", gapPace] = gap ?? [];
   const names: Record<string, string> = { r: "recovery", off: "rest" };
   return {
-    work: `${count === "1" ? "" : `${count}\u00a0×\u00a0`}${lengthOfPart(amount, unit)}${pace ? ` at ${paceText(pace)}` : ""}`,
+    count: Number(count),
+    rep: `${lengthOfPart(amount, unit)}${pace ? ` at ${paceText(pace)}` : ""}`,
     gap: gap
-      ? `, ${lengthOfPart(gapAmount, gapUnit)} ${names[kind.toLowerCase()] ?? kind.toLowerCase()}${gapPace ? ` at ${paceText(gapPace)}` : ""}`
+      ? `${lengthOfPart(gapAmount, gapUnit)} ${names[kind.toLowerCase()] ?? kind.toLowerCase()}${gapPace ? ` at ${paceText(gapPace)}` : ""}`
       : "",
   };
 }
 
+/** Reads 5 × 500 m, 1 × 500 m with a longer jog and 6 × 500 m as two sets of 6 × 500 m. */
+function equalSets(parts: Part[]): string[] | null {
+  const last = parts.at(-1);
+  if (!last || parts.length < 3 || parts.length % 2 === 0) return null;
+  const isSet = parts.every(({ count, rep, gap }, i) => {
+    if (rep !== last.rep) return false;
+    if (i === parts.length - 1) return true;
+    return i % 2 ? count === 1 && gap === parts[1]?.gap : count + 1 === last.count && gap === last.gap;
+  });
+  return isSet
+    ? [`${(parts.length + 1) / 2} sets of:`, line(last), `${parts[1]?.gap} between sets`]
+    : null;
+}
 /** Folds a ladder that repeats into sets. The parts before it stay. */
 function inSets(parts: Part[]): string[] {
-  const line = ({ work, gap }: Part) => work + gap;
+  const sets = equalSets(parts);
+  if (sets) return sets;
   for (let start = 0; start <= 1; start++)
     for (let period = 2; period <= (parts.length - start) / 2; period++) {
       const ladder = parts.slice(start);
       const repeats = ladder.every((part, i) => {
         const first = ladder[i % period];
         // The last part has no recovery after it.
-        return part.work === first?.work && (part.gap === first.gap || i === ladder.length - 1);
+        return (
+          part.rep === first?.rep &&
+          part.count === first.count &&
+          (part.gap === first.gap || i === ladder.length - 1)
+        );
       });
       if (repeats && ladder.length % period === 0)
         return [

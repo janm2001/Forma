@@ -10,6 +10,9 @@ import { confirmLeave, useUnsavedWarning } from "@/shared/unsaved";
 import { adjustPlan, approvePlan, discardDraft } from "./actions";
 import { Calendar, Flag } from "./calendar";
 import { DayPanel } from "./day-panel";
+import { IntensityWeeks } from "./intensity";
+import { ResultKey } from "./results";
+import { Suggestions } from "./suggestions";
 import { dayDate, daysBetween, isEasyDay, monday, shortDate, type Unit, weekLoad } from "./format";
 import { Paces } from "./paces";
 import styles from "./planner.module.css";
@@ -252,6 +255,7 @@ function PlanView({ plan, plans, day }: { plan: Plan; plans: Plans; day: string 
           </button>
         )}
       </div>
+      <Suggestions plan={plan} plans={plans} />
       <div className={styles.bar}>
         <nav className={styles.tabs} aria-label="Phases">
           {phases.map((item) => (
@@ -305,8 +309,12 @@ function PlanView({ plan, plans, day }: { plan: Plan; plans: Plans; day: string 
           onSelect={open}
         />
       </div>
+      {plan.results.some((result) => phaseDays.some((item) => item.localDate === result.localDate)) && (
+        <ResultKey />
+      )}
       <Checks plan={plan} onSelect={open} />
-      <Paces plan={plan} />
+      <IntensityWeeks plan={plan} />
+      <Paces plan={plan} fitness={plans.fitness} />
       <div className={styles.foot}>
         <p>
           {settings.currentWeekKm} km a week now, {settings.highestWeekKm} km at most

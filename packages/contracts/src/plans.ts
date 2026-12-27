@@ -130,6 +130,63 @@ export const planPaceSchema = z.object({
   meaning: z.string(),
 });
 export type PlanPace = z.infer<typeof planPaceSchema>;
+const seconds = z.int().nonnegative();
+/** Running time by effort. Cross-training is left out. */
+export const intensitySchema = z.object({
+  easy: seconds,
+  threshold: seconds,
+  racePace: seconds,
+  faster: seconds,
+});
+export type Intensity = z.infer<typeof intensitySchema>;
+const planWeekSchema = z.object({
+  startsOn: z.iso.date(),
+  distanceM: z.int().nonnegative(),
+  planned: intensitySchema,
+  // Null until the week has a run or a day that is over.
+  done: z.object({ distanceM: z.int().nonnegative(), ...intensitySchema.shape }).nullable(),
+});
+export type PlanWeek = z.infer<typeof planWeekSchema>;
+/** What became of a planned day. Rest and cross-training have none. */
+export const dayResultSchema = z.object({
+  localDate: z.iso.date(),
+  status: z.enum(["done", "short", "changed", "missed"]),
+  // The run behind it.
+  activityId: z.uuid().nullable(),
+  // Set when the workout was done on another day of the week.
+  doneOn: z.iso.date().nullable(),
+  // All running that day.
+  distanceM: z.int().nonnegative(),
+  // What was run instead of the planned reps.
+  label: z.string().nullable(),
+  reps: z.object({ planned: z.int(), completed: z.int() }).nullable(),
+  paceSPerKm: z.number().nullable(),
+  plannedPaceSPerKm: z.number().nullable(),
+  timerS: z.number().nullable(),
+});
+export type DayResult = z.infer<typeof dayResultSchema>;
+/** Why the coming week could be easier. */
+const easierWeekSchema = z.object({ startsOn: z.iso.date(), reasons: z.array(z.string()).min(1) });
+export type EasierWeek = z.infer<typeof easierWeekSchema>;
+/** What recent races and threshold workouts say about the times you can run now. */
+export const fitnessCheckSchema = z.object({
+  evidence: z.array(
+    z.object({
+      activityId: z.uuid(),
+      localDate: z.iso.date(),
+      kind: z.enum(["race", "threshold"]),
+      label: z.string(),
+      // The 10K time this run points to.
+      tenKS: z.number(),
+    }),
+  ),
+  // The 10K time from the saved times.
+  tenKS: z.number(),
+  suggestion: z
+    .object({ timesS: raceTimesSchema, percent: z.number(), basis: z.enum(["race", "threshold"]) })
+    .nullable(),
+});
+export type FitnessCheck = z.infer<typeof fitnessCheckSchema>;
 export const planSchema = z.object({
   id: z.uuid(),
   state: z.enum(["DRAFT", "APPROVED"]),
@@ -143,6 +200,8 @@ export const planSchema = z.object({
   // The most kilometres of one easy run in each phase.
   longestEasyKm: z.record(phaseSchema, z.int().positive()),
   days: z.array(planDaySchema),
+  weeks: z.array(planWeekSchema),
+  results: z.array(dayResultSchema),
   checks: z.array(planCheckSchema),
   options: z.array(planOptionSchema),
 });
@@ -153,6 +212,9 @@ export const plansSchema = z.object({
   approved: planSchema.nullable(),
   // Weekly distance from imported runs, to fill in the form.
   recent: recentKmSchema.nullable(),
+  easierWeek: easierWeekSchema.nullable(),
+  // Null without saved race times.
+  fitness: fitnessCheckSchema.nullable(),
 });
 export type Plans = z.infer<typeof plansSchema>;
 
@@ -175,5 +237,8 @@ export const swapDaysSchema = z.strictObject({
 export type SwapDays = z.infer<typeof swapDaysSchema>;
 export const editTimesSchema = z.strictObject({ revision, timesS: timesSchema, goalTimeS: timeS });
 export type EditTimes = z.infer<typeof editTimesSchema>;
+/** The suggested times, corrected by the athlete, or null for “Not now”. */
+export const answerFitnessSchema = z.strictObject({ timesS: timesSchema.nullable() });
+export type AnswerFitness = z.infer<typeof answerFitnessSchema>;
 /** Approving and adjusting only need the plan as the athlete saw it. */
 export const approvePlanSchema = z.strictObject({ revision });

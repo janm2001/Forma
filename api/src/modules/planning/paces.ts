@@ -1,9 +1,9 @@
 import {
   type CrossSport,
-  type PlanDay,
   expandSteps,
   type GoalRace,
   type PaceRace,
+  type PlanDay,
   type PlannedRace,
   type PlanSettings,
   paceRaceSchema,
@@ -167,18 +167,25 @@ export const easyPace = ({ current }: Pick<Paces, "current">) => current["10k"] 
 export const longestEasyKm = (minutes: number, paces: Pick<Paces, "current">) =>
   Math.round((minutes * 60) / easyPace(paces));
 
-/** Pairs each step with its pace. Recoveries without one are a slow jog. */
-function pacedSteps(steps: WorkoutStep[], paces: Paces) {
+/** Pairs each step with its pace and time. Recoveries without a pace are a slow jog. */
+export function pacedSteps(steps: WorkoutStep[], paces: Paces) {
   const ten = paces.current["10k"];
-  return expandSteps(steps).map(({ step }) => ({
-    duration: step.duration,
-    pace:
+  return expandSteps(steps).map(({ step }) => {
+    const { role, duration } = step;
+    const pace =
       step.role === "work"
         ? (step.target?.paceSPerKm ?? ten)
         : step.role === "recovery"
           ? (step.paceSPerKm ?? ten * 1.9)
-          : easyPace(paces),
-  }));
+          : easyPace(paces);
+    return {
+      role,
+      duration,
+      pace,
+      seconds: "distanceM" in duration ? (duration.distanceM * pace) / 1000 : duration.durationS,
+      byFeel: step.role === "work" && !step.target?.paceSPerKm,
+    };
+  });
 }
 
 /** Estimates the kilometres of a workout, including warm-up, recoveries and cool-down. */
@@ -193,12 +200,7 @@ export function distanceOf(steps: WorkoutStep[], paces: Paces) {
 
 /** Estimates how long the same workout takes. */
 export function durationOf(steps: WorkoutStep[], paces: Paces) {
-  const seconds = pacedSteps(steps, paces).reduce(
-    (sum, { duration, pace }) =>
-      sum + ("distanceM" in duration ? (duration.distanceM * pace) / 1000 : duration.durationS),
-    0,
-  );
-  return Math.round(seconds);
+  return Math.round(pacedSteps(steps, paces).reduce((sum, { seconds }) => sum + seconds, 0));
 }
 
 const crossNames: Record<CrossSport, string> = {

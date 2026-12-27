@@ -1,4 +1,5 @@
 import {
+  answerFitnessSchema,
   approvePlanSchema,
   editDaySchema,
   editTimesSchema,
@@ -38,6 +39,26 @@ export class PlansController {
   build(@Body() body: unknown, @Headers("x-forma-action") action?: string) {
     allow(action, "edit");
     return this.plans.build(read(planSettingsSchema, body));
+  }
+
+  /** Uses suggested race times, or puts the question off. */
+  @Post("fitness")
+  @HttpCode(200)
+  answerFitness(@Body() body: unknown, @Headers("x-forma-action") action?: string) {
+    allow(action, "edit");
+    return this.plans.answerFitness(read(answerFitnessSchema, body));
+  }
+
+  /** Opens a draft with an easier coming week. */
+  @Post(":id/ease")
+  @HttpCode(200)
+  ease(
+    @Param("id", ParseUUIDPipe) id: string,
+    @Body() body: unknown,
+    @Headers("x-forma-action") action?: string,
+  ) {
+    allow(action, "edit");
+    return this.plans.ease(id, read(approvePlanSchema, body).revision);
   }
 
   @Put(":id/days")

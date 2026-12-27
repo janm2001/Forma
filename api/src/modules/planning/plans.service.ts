@@ -1,16 +1,21 @@
 import {
+  type ActivitySummary,
+  type AnswerFitness,
   dayKindSchema,
   type EditDay,
   type EditTimes,
-  type Plan,
   type Phase,
+  type Plan,
   type PlanDay,
   type PlanSettings,
   type Plans,
+  type PlanWeek,
   type Principle,
   phaseSchema,
   planSettingsSchema,
   type SwapDays,
+  type TrainingSettings,
+  trainingSettingsSchema,
 } from "@forma/contracts";
 import {
   BadRequestException,
@@ -19,12 +24,25 @@ import {
   Injectable,
   NotFoundException,
 } from "@nestjs/common";
+import { z } from "zod";
 import type { PlanDay as DayRow, Prisma, TrainingPlan } from "../../generated/prisma/client";
+import { include, segments, summarize } from "../activities/summary";
 import { Database } from "../database/database";
 import { todayInZagreb } from "../intervals/calendar";
+import { offset } from "../intervals/overview";
 import { buildPlan } from "./build-plan";
 import { checkPlan } from "./check-plan";
+import { dayResults, easierWeek, easierWhy } from "./completed";
 import { decisions } from "./decisions";
+import { readFitness } from "./fitness";
+import {
+  addTo,
+  type FinishedRun,
+  finishedIntensity,
+  noRunning,
+  plannedIntensity,
+  raceIntensity,
+} from "./intensity";
 import { planLegend } from "./legend";
 import { planOptions } from "./options";
 import {
@@ -42,14 +60,20 @@ import {
   resolveText,
 } from "./paces";
 import { PrinciplesService } from "./principles.service";
+import { resize } from "./progressions";
 import { recentKm } from "./recent-km";
-import { fromPlan, keepTimes } from "./settings.service";
-import { metresOf, type StoredDay } from "./weeks";
+import { isEasyDay } from "./schedule";
+import { fromPlan, keepTimes, storeSettings } from "./settings.service";
+import { metresOf, monday, type StoredDay } from "./weeks";
 
 type Row = TrainingPlan & { days: DayRow[] };
 const withDays = {
   days: { orderBy: [{ localDate: "asc" }, { part: "asc" }] },
 } satisfies Prisma.TrainingPlanInclude;
+
+/** What the saved settings say about race times. The first ones had none. */
+const { timesS, fitnessAnsweredOn } = trainingSettingsSchema.shape;
+const savedTimesSchema = z.object({ timesS: timesS.optional(), fitnessAnsweredOn }).catch({});
 
 const stale = () =>
   new ConflictException({
@@ -83,20 +107,54 @@ export class PlansService {
     @Inject(PrinciplesService) private readonly principles: PrinciplesService,
   ) {}
 
-  /** The draft and the approved plan, each with its paces and checks. */
+  /** The draft and the approved plan, each with its paces, checks and finished runs. */
   async current(): Promise<Plans> {
     const localDate = todayInZagreb();
     return this.database.run(async (db) => {
-      const [rows, principles, recent] = await Promise.all([
+      const [rows, principles, recent, account, saved] = await Promise.all([
         db.trainingPlan.findMany({ where: { state: { not: "ARCHIVED" } }, include: withDays }),
         this.principles.list(),
         recentKm(db, localDate),
+        db.garminAccount.findFirst({ orderBy: { lastSuccessfulPullAt: "desc" } }),
+        db.trainingSettings.findUnique({ where: { id: 1 } }),
       ]);
+      const settings = rows.map((row) => planSettingsSchema.parse(row.settings));
+      // Fitness looks back eight weeks, and a plan to its first day.
+      const from = [offset(localDate, -56), ...settings.map(({ startsOn }) => startsOn)].sort()[0];
+      const activities = await db.importedActivity.findMany({
+        where: { localDate: { gte: new Date(from ?? localDate) } },
+        include,
+        orderBy: { startedAt: "asc" },
+      });
+      const finished = activities.map(
+        (row): FinishedRun => ({ activity: summarize(row), segments: segments(row) }),
+      );
+      const runs = finished.map(({ activity }) => activity);
+      const pull = account?.lastSuccessfulPullAt;
+      const until = [localDate, pull ? dateInZagreb(pull) : "2000-01-01"].sort()[0] ?? localDate;
       const plan = (state: Plan["state"]) => {
         const row = rows.find((item) => item.state === state);
-        return row ? present(row, state, principles) : null;
+        return row ? present(row, state, principles, { finished, until }) : null;
       };
-      return { localDate, draft: plan("DRAFT"), approved: plan("APPROVED"), recent };
+      const [draft, approved] = [plan("DRAFT"), plan("APPROVED")];
+      const values = savedTimesSchema.parse(saved?.values ?? {});
+      const timesS = values.timesS ?? (draft ?? approved)?.settings.timesS;
+      const stored = rows.find(({ state }) => state === "APPROVED")?.days.map(toStored) ?? [];
+      return {
+        localDate,
+        draft,
+        approved,
+        recent,
+        // A draft that is easier already needs no second suggestion.
+        easierWeek:
+          approved && !draft
+            ? easierWeek(stored, approved.settings, approved.results, runs, localDate, until)
+            : null,
+        fitness:
+          timesS && Object.keys(timesS).length
+            ? readFitness(runs, timesS, localDate, values.fitnessAnsweredOn)
+            : null,
+      };
     });
   }
 
@@ -128,20 +186,15 @@ export class PlansService {
             .map((day) => (day.localDate < today ? freeze(day, before) : day))
         : [];
       const days = buildPlan(settings, principles, kept);
-      const values = fromPlan(settings);
       try {
-        await db.$transaction([
-          db.trainingPlan.deleteMany({ where: { state: "DRAFT" } }),
-          db.trainingPlan.create({
+        await db.$transaction(async (tx) => {
+          await tx.trainingPlan.deleteMany({ where: { state: "DRAFT" } });
+          await tx.trainingPlan.create({
             data: { settings, days: { createMany: { data: days.map(toRow) } } },
-          }),
+          });
           // The plan form starts from Settings, so both keep the last answer.
-          db.trainingSettings.upsert({
-            where: { id: 1 },
-            create: { values },
-            update: { values, revision: { increment: 1 } },
-          }),
-        ]);
+          await storeSettings(tx, fromPlan(settings));
+        });
       } catch (error) {
         throw onlyDraft(error);
       }
@@ -265,6 +318,60 @@ export class PlansService {
     });
   }
 
+  /**
+   * Uses the suggested times, or puts the question off. An approved plan is final, so new times
+   * open a draft of it.
+   */
+  async answerFitness({ timesS }: AnswerFitness): Promise<Plans> {
+    const { draft, approved, localDate } = await this.current();
+    const plan = draft ?? approved;
+    if (plan && timesS) {
+      const isOver = plan.settings.races.every((race) => race.localDate < localDate);
+      const open = isOver
+        ? null
+        : plan.state === "DRAFT"
+          ? plan
+          : (await this.adjust(plan.id, plan.revision)).draft;
+      if (open) {
+        const { goalTimeS } = open.settings;
+        await this.editTimes(open.id, { revision: open.revision, timesS, goalTimeS });
+      }
+    }
+    await this.database.run(async (db) => {
+      const row = await db.trainingSettings.findUnique({ where: { id: 1 } });
+      const known = row
+        ? trainingSettingsSchema.parse({ timesS: {}, ...Object(row.values) })
+        : plan && fromPlan(plan.settings);
+      if (!known) return;
+      const change: Partial<TrainingSettings> = {
+        fitnessAnsweredOn: localDate,
+        ...(timesS && { timesS }),
+      };
+      await storeSettings(db, { ...known, ...change }, change);
+    });
+    return this.current();
+  }
+
+  /** Copies the approved plan into a draft with an easier coming week. */
+  async ease(id: string, revision: number): Promise<Plans> {
+    const { easierWeek: suggestion } = await this.current();
+    if (!suggestion) throw stale();
+    const { draft } = await this.adjust(id, revision);
+    if (!draft) throw stale();
+    const { startsOn, reasons } = suggestion;
+    const why = easierWhy(reasons);
+    return this.change(draft.id, draft.revision, ({ settings, days }) => {
+      const paces = pacesOf(settings);
+      const week = days.filter(
+        ({ localDate }) => localDate >= startsOn && localDate < offset(startsOn, 7),
+      );
+      return {
+        dates: [...new Set(week.map(({ localDate }) => localDate))],
+        days: week.map((day) => (canEase(day) ? eased(day, paces, why) : day)),
+      };
+    });
+  }
+
   /** Makes the draft the plan to follow. The old plan is kept, but no longer shown. */
   async approve(id: string, revision: number): Promise<Plans> {
     await this.database.run((db) =>
@@ -381,20 +488,89 @@ function resized({ title, text }: StoredDay, name: string, paces: Paces) {
   return `${title.slice(0, at)}${at ? name.replace(/^Easy/, "easy") : name}${title.slice(at + before.length)}`;
 }
 
-function present(row: Row, state: Plan["state"], principles: Principle[]): Plan {
+const canEase = ({ kind }: StoredDay) => !["race", "tuneUp", "rest", "cross"].includes(kind);
+/** 15% fewer easy kilometres and 20% fewer reps. */
+function eased(day: StoredDay, paces: Paces, why: string): StoredDay {
+  const text = isEasyDay(day.kind)
+    ? day.text.replace(/\d+(?=\s*km\s+easy)/i, (km) =>
+        String(Math.max(3, Math.round(Number(km) * 0.85))),
+      )
+    : resize({ kind: day.kind, text: day.text }, 0.8).text;
+  if (text === day.text) return day;
+  const steps = readWorkout(text, paces)?.definition.steps ?? [];
+  return {
+    ...day,
+    text,
+    title: day.kind === "block" ? day.title : resized({ ...day }, nameWorkout(text, steps), paces),
+    distanceM: distanceOf(steps, paces),
+    why,
+    edited: true,
+  };
+}
+
+const dateInZagreb = (date: Date) =>
+  new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Zagreb" }).format(date);
+
+function present(
+  row: Row,
+  state: Plan["state"],
+  principles: Principle[],
+  { finished, until }: { finished: FinishedRun[]; until: string },
+): Plan {
   const settings = planSettingsSchema.parse(row.settings);
   const paces = pacesOf(settings);
   const days = row.days.map(toStored);
   const { easyRun } = decisions(principles, goalRace(settings).race);
   const longest = (phase: Phase) => longestEasyKm(easyRun(phase).value, paces);
   const titles = new Map(principles.map(({ key, title }) => [key, title]));
-  const raceDuration = ({ localDate, distanceM }: Pick<StoredDay, "localDate" | "distanceM">) => {
+  /** A race with its warm-up and cool-down. */
+  const raceParts = ({ localDate, distanceM }: Pick<StoredDay, "localDate" | "distanceM">) => {
     const race = settings.races.find((item) => item.localDate === localDate);
-    if (!race) return 0;
+    if (!race) return null;
     const raceM = metresOf(race, { paces });
-    const pace = paceAt(raceM, paces.current);
-    return Math.round((raceM * pace + (distanceM - raceM) * easyPace(paces)) / 1000);
+    const isGoal = race.priority === "A";
+    const paceSPerKm = paceAt(raceM, paces.current);
+    return {
+      race: { paceSPerKm, isGoal, seconds: (raceM * paceSPerKm) / 1000 },
+      easyS: ((distanceM - raceM) * easyPace(paces)) / 1000,
+    };
   };
+  const intensityOf = (day: StoredDay) => {
+    if (day.kind === "cross") return noRunning();
+    const parts = day.kind === "race" && raceParts(day);
+    return parts
+      ? raceIntensity(parts.race, parts.easyS, paces)
+      : plannedIntensity(day.text, paces);
+  };
+  const firstDay = days[0]?.localDate ?? settings.startsOn;
+  const inPlan = finished.filter(
+    ({ activity: { localDate } }) =>
+      localDate >= firstDay && localDate <= goalRace(settings).localDate,
+  );
+  const runs = inPlan.map(({ activity }): ActivitySummary => activity);
+  const metres = (list: { distanceM: number | null }[]) =>
+    Math.round(list.reduce((sum, { distanceM }) => sum + (distanceM ?? 0), 0));
+  const weeks = [...new Set(days.map(({ localDate }) => monday(localDate)))].map(
+    (startsOn): PlanWeek => {
+      const inWeek = <T extends { localDate: string }>(list: T[]) =>
+        list.filter(({ localDate }) => monday(localDate) === startsOn);
+      const planned = inWeek(days);
+      const weekRuns = inPlan.filter(({ activity }) => monday(activity.localDate) === startsOn);
+      const hasPast = planned.some(({ localDate }) => localDate < until);
+      return {
+        startsOn,
+        distanceM: metres(planned),
+        planned: planned.map(intensityOf).reduce(addTo, noRunning()),
+        done:
+          hasPast || weekRuns.length
+            ? {
+                distanceM: metres(weekRuns.map(({ activity }) => activity)),
+                ...weekRuns.map((run) => finishedIntensity(run, paces)).reduce(addTo, noRunning()),
+              }
+            : null,
+      };
+    },
+  );
   return {
     id: row.id,
     state,
@@ -410,11 +586,12 @@ function present(row: Row, state: Plan["state"], principles: Principle[]): Plan 
     },
     days: days.map(({ principleKeys, ...day }): PlanDay => {
       const steps = readWorkout(day.text, paces)?.definition.steps ?? [];
+      const parts = day.kind === "race" ? raceParts(day) : null;
       return {
         ...day,
         resolvedText: resolveText(day.text, paces),
         steps,
-        durationS: day.kind === "race" ? raceDuration(day) : durationOf(steps, paces),
+        durationS: parts ? Math.round(parts.race.seconds + parts.easyS) : durationOf(steps, paces),
         // A principle can be deleted after the plan was built.
         principles: principleKeys.flatMap((key) => {
           const title = titles.get(key);
@@ -422,6 +599,8 @@ function present(row: Row, state: Plan["state"], principles: Principle[]): Plan 
         }),
       };
     }),
+    weeks,
+    results: dayResults(days, settings, runs, until),
     checks: checkPlan(days, settings, principles),
     options: planOptions(settings, principles),
   };

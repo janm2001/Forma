@@ -1,3 +1,4 @@
+import { setTimeout as pause } from "node:timers/promises";
 import { Injectable, ServiceUnavailableException } from "@nestjs/common";
 import { z } from "zod";
 import { env } from "../../config";
@@ -13,11 +14,22 @@ export const garminActivitySchema = z.object({
   distance: measurement,
   duration: measurement,
   averageHR: measurement,
+  eventType: z.object({ typeKey: z.string().nullish() }).nullish(),
 });
+/** The most runs Garmin lists at once. */
+export const garminPage = 99;
 export type GarminActivity = z.infer<typeof garminActivitySchema>;
+
+/**
+ * Garmin allows about 100 requests a minute, measured in December 2026. A few can go at once, and
+ * the rest follow at a steady pace below that.
+ */
+const pace = { atOnce: 15, everyMs: 750 };
 
 @Injectable()
 export class GarminService {
+  // When the next request would be on pace.
+  private nextAt = 0;
   private access?: { token: string; expiresAt: number };
   private exchange?: Promise<string>;
 
@@ -71,9 +83,16 @@ export class GarminService {
     return this.exchange;
   }
 
+  private async turn() {
+    const now = Date.now();
+    this.nextAt = Math.max(this.nextAt, now - pace.atOnce * pace.everyMs) + pace.everyMs;
+    if (this.nextAt > now) await pause(this.nextAt - now);
+  }
+
   private async request(path: string, retry = true): Promise<Response> {
     try {
       const token = await this.token();
+      await this.turn();
       const response = await fetch(`https://personal.connectapi.garmin.com${path}`, {
         headers: { Authorization: `Bearer ${token}` },
         signal: AbortSignal.timeout(20000),
@@ -96,25 +115,22 @@ export class GarminService {
     return { connected: true };
   }
 
-  async runs(start: string, end: string): Promise<GarminActivity[]> {
-    const rows: GarminActivity[] = [];
-    for (let offset = 0; ; offset += 99) {
-      const params = new URLSearchParams({
-        start: String(offset),
-        limit: "99",
-        startDate: start,
-        endDate: end,
-        activityType: "running",
-        excludeChildren: "false",
-      });
-      const response = await this.request(
-        `/activitylist-service/activities/search/activities?${params}`,
-      );
-      const result = z.array(garminActivitySchema).safeParse(await response.json());
-      if (!result.success) this.failure(502);
-      rows.push(...result.data);
-      if (result.data.length < 99) return rows;
-    }
+  /** One page of runs, the newest first. The last page has fewer than 99. */
+  async runs(start: string, end: string, offset: number): Promise<GarminActivity[]> {
+    const params = new URLSearchParams({
+      start: String(offset),
+      limit: String(garminPage),
+      startDate: start,
+      endDate: end,
+      activityType: "running",
+      excludeChildren: "false",
+    });
+    const response = await this.request(
+      `/activitylist-service/activities/search/activities?${params}`,
+    );
+    const result = z.array(garminActivitySchema).safeParse(await response.json());
+    if (!result.success) this.failure(502);
+    return result.data;
   }
 
   async original(id: number) {

@@ -20,6 +20,8 @@ export const trainingSettingsSchema = z
     crossTraining: crossTrainingSchema,
     // Can be empty here. A plan needs at least one.
     timesS: raceTimesSchema,
+    // When the athlete last used or declined suggested times.
+    fitnessAnsweredOn: z.iso.date().optional(),
   })
   .refine(({ currentWeekKm, highestWeekKm }) => highestWeekKm >= currentWeekKm, highestBelowNow);
 export type TrainingSettings = z.infer<typeof trainingSettingsSchema>;

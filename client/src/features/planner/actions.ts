@@ -1,6 +1,8 @@
 "use server";
 
 import {
+  type AnswerFitness,
+  answerFitnessSchema,
   approvePlanSchema,
   type EditDay,
   type EditTimes,
@@ -59,6 +61,14 @@ export async function approvePlan(plan: string, revision: number) {
 /** Copies the approved plan into a draft. */
 export async function adjustPlan(plan: string, revision: number) {
   return change(`${id.parse(plan)}/adjust`, "POST", approvePlanSchema, { revision });
+}
+/** New race times from recent runs, or “Not now”. */
+export async function answerFitness(input: AnswerFitness) {
+  return change("fitness", "POST", answerFitnessSchema, input);
+}
+/** Opens a draft with an easier coming week. */
+export async function easeWeek(plan: string, revision: number) {
+  return change(`${id.parse(plan)}/ease`, "POST", approvePlanSchema, { revision });
 }
 export async function discardDraft(plan: string) {
   return change(id.parse(plan), "DELETE");
