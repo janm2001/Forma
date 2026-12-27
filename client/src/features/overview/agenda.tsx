@@ -66,7 +66,9 @@ function FromPlan({
         {withRunner && <Runner />}
       </div>
       <div className={styles.foot}>
-        {day.resolvedText && <Link href={openInWorkouts(day)}>Open in Create workout ↗</Link>}
+        {day.resolvedText && day.kind !== "cross" && (
+          <Link href={openInWorkouts(day)}>Open in Create workout ↗</Link>
+        )}
         <Link href="/planner">See plan</Link>
       </div>
     </article>

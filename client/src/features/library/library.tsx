@@ -48,6 +48,7 @@ function ImportBar({ library }: { library?: Library }) {
           <p>
             {result.imported} imported · {result.existing} already present · {result.summaryOnly}{" "}
             summary only · {result.failed} failed
+            {result.notes > 0 && ` · ${plural(result.notes, "note")} added`}
           </p>
         ) : (
           <p>

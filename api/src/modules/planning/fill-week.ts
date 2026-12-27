@@ -1,6 +1,6 @@
 import type { DayKind } from "@forma/contracts";
 import { offset } from "../intervals/overview";
-import { distanceOf, easyPace, nameWorkout, readWorkout } from "./paces";
+import { crossTitle, distanceOf, easyPace, nameWorkout, readWorkout, runningM } from "./paces";
 import { titled, type Workout, withWarmUp } from "./progressions";
 import {
   daysBetween,
@@ -165,12 +165,13 @@ const evening = { least: 5, most: 8 };
  */
 export function easyDays(week: PlanWeek, set: StoredDay[], context: PlanContext): StoredDay[] {
   const { decide, paces } = context;
+  const { crossTraining } = context.settings;
   const { phase, targetKm } = week;
   const dates = datesOf(week, context);
   const on = (date: string) => set.filter(({ localDate }) => localDate === date);
   const done = dates.flatMap(on);
   const free = dates.filter((date) => !on(date).length);
-  const doneKm = done.reduce((sum, { distanceM }) => sum + distanceM, 0) / 1000;
+  const doneKm = done.reduce((sum, day) => sum + runningM(day, paces), 0) / 1000;
   let left = Math.max(0, Math.round((targetKm * dates.length) / 7 - doneKm));
 
   // From 0 for an easy day to 3 for a race or a special block.
@@ -243,6 +244,20 @@ export function easyDays(week: PlanWeek, set: StoredDay[], context: PlanContext)
     if (day.fresh) add(day, day.km + left > day.single ? day.most : day.single);
   for (const day of running) if (day.km < day.single) add(day, day.single);
 
+  // Cross-training replaces the easy runs on the most tired legs. Their kilometres don't move to
+  // other days. The last week and the day before a race stay as they are.
+  const crossDays =
+    week.toRace <= 0
+      ? 0
+      : Math.round((crossTraining.daysPerWeek * dates.length) / 7) -
+        done.filter(({ kind }) => kind === "cross").length;
+  const crossed = new Set(
+    open
+      .filter(({ km, raceNext }) => km && !raceNext)
+      .sort((a, b) => a.fresh - b.fresh || a.km - b.km)
+      .slice(0, Math.max(0, crossDays)),
+  );
+
   const strides = decide.training("strides", phase)?.value ?? 0;
   let strideDays = strides === "include" ? 1 : strides;
   const limitKeys = limit.key ? [limit.key] : [];
@@ -281,6 +296,22 @@ export function easyDays(week: PlanWeek, set: StoredDay[], context: PlanContext)
           principleKeys: [],
         },
       ];
+    if (crossed.has(day)) {
+      const minutes = Math.max(30, 5 * Math.round((km * easyPace(paces)) / 300));
+      return [
+        {
+          ...baseOf(week),
+          localDate,
+          part: 1,
+          kind: "cross",
+          title: crossTitle(crossTraining.sport, minutes * 60),
+          text: `${minutes}min easy`,
+          distanceM: 0,
+          why: `${hardBefore ? "Yesterday was hard, so this replaces" : "This replaces"} an easy run of ${km} km with the same time and less impact.`,
+          principleKeys: [],
+        },
+      ];
+    }
     if (km > single) {
       const why = "One of your freshest easy days. Two runs keep both of them short.";
       // The evening run is a little longer, but never too long.

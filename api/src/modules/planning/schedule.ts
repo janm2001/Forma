@@ -58,7 +58,9 @@ export interface Choices {
   layouts: Layout[];
 }
 
-const isWorkout = (kind: DayKind) => kind !== "easy" && kind !== "rest" && kind !== "race";
+/** Easy runs, cross-training and rest days let the athlete recover. */
+export const isEasyDay = (kind: DayKind) => kind === "easy" || kind === "rest" || kind === "cross";
+const isWorkout = (kind: DayKind) => !isEasyDay(kind) && kind !== "race";
 export const counts = (kind: DayKind) => isWorkout(kind) || kind === "race";
 
 /** Easy days a day asks for afterwards. */

@@ -13,6 +13,7 @@ import { z } from "zod";
 import type { Prisma } from "../../generated/prisma/client";
 import { groupKey, groupLabel, lengthLabel } from "./groups";
 import { coverage, isStride, type SourceLap } from "./interpret";
+import { realDistances } from "./treadmill";
 
 export const include = {
   laps: { orderBy: { sequence: "asc" } },
@@ -82,13 +83,26 @@ function strideCount(laps: SourceLap[]) {
   return count >= 3 ? count : 0;
 }
 
+function mainIndex(sets: WorkSet[]) {
+  return sets.reduce((best, set, i) => (volume(set) > volume(sets[best] ?? set) ? i : best), 0);
+}
+/** The run with its real treadmill distances. Every other run stays as it was recorded. */
+function corrected(row: Row) {
+  const main = mainIndex(z.array(workSetSchema).parse(row.sets)) + 1;
+  const reps = row.intervals.filter(({ role, setIndex }) => role === "work" && setIndex === main);
+  return realDistances(row, (lap) =>
+    reps.some(({ firstLap, lastLap }) => lap >= firstLap && lap <= lastLap),
+  );
+}
+
 /** Reps, recoveries and easy running in order, without Auto Lap splits. */
 export function segments(row: Row): Segment[] {
   const strides = !row.intervals.some((i) => i.role === "work") ? strideCount(row.laps) : 0;
+  const real = corrected(row).laps;
   let number = 0;
   return row.intervals.map(({ role, firstLap, lastLap }) => {
-    const laps = row.laps.slice(firstLap, lastLap + 1);
-    const [lap] = laps;
+    const laps = real.slice(firstLap, lastLap + 1);
+    const lap = row.laps[firstLap];
     const kind =
       role !== "unknown"
         ? role
@@ -113,10 +127,8 @@ export function segments(row: Row): Segment[] {
 
 export function summarize(row: Row): ActivitySummary {
   const sets = z.array(workSetSchema).parse(row.sets);
-  const main = sets.reduce(
-    (best, set, i) => (volume(set) > volume(sets[best] ?? set) ? i : best),
-    0,
-  );
+  const main = mainIndex(sets);
+  const { laps: real, distanceM, treadmill } = corrected(row);
   const mainSet = sets[main];
   const intent = intentSchema.nullable().parse(row.intent);
   return {
@@ -125,32 +137,36 @@ export function summarize(row: Row): ActivitySummary {
     name: row.name,
     startedAt: row.startedAt.toISOString(),
     localDate: row.localDate.toISOString().slice(0, 10),
-    distanceM: row.distanceM,
+    distanceM,
     timerS: row.timerS,
     avgHrBpm: row.avgHrBpm,
     intent,
     surface: surfaceSchema.nullable().parse(row.surface),
     rpe: row.rpe,
-    notes: row.notes,
+    notes: row.notes || null,
     summaryOnly: row.detailState === "SUMMARY",
+    treadmill,
     strides: sets.length ? 0 : strideCount(row.laps),
     variationKey: mainSet ? variationKey(intent, mainSet) : null,
     sets: sets.map((set, i) => {
-      const reps = row.intervals
-        .filter((interval) => interval.role === "work" && interval.setIndex === i + 1)
-        .map((interval) => row.laps.slice(interval.firstLap, interval.lastLap + 1));
+      const intervals = row.intervals.filter(
+        (interval) => interval.role === "work" && interval.setIndex === i + 1,
+      );
+      const lapsOf = (laps: SourceLap[]) =>
+        intervals.map(({ firstLap, lastLap }) => laps.slice(firstLap, lastLap + 1));
       return {
         label: setLabel(set),
         repLengths: set.parts.map((part) => part.work),
         recovery: recoveryLabel(set),
         main: i === main,
         plannedReps: set.count * set.parts.length,
-        completedReps: reps.filter((laps, rep) => {
+        // The watch ended each rep by its own distance, so a corrected one says nothing here.
+        completedReps: lapsOf(row.laps).filter((laps, rep) => {
           const part = set.parts[rep % set.parts.length];
           // Allow for GPS and button-press error. An unmeasured rep is never a completion.
           return part && (coverage(part.work, laps) ?? 0) >= 0.95;
         }).length,
-        work: measureWork(reps),
+        work: measureWork(lapsOf(real)),
       };
     }),
   };

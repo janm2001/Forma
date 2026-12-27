@@ -5,11 +5,12 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { phaseLabels } from "@/features/principles";
+import { crossText } from "@/features/settings";
 import { confirmLeave, useUnsavedWarning } from "@/shared/unsaved";
 import { approvePlan, discardDraft } from "./actions";
 import { Calendar, Flag } from "./calendar";
 import { DayPanel } from "./day-panel";
-import { dayDate, daysBetween, monday, shortDate, type Unit } from "./format";
+import { dayDate, daysBetween, isEasyDay, monday, shortDate, type Unit } from "./format";
 import { Paces } from "./paces";
 import styles from "./planner.module.css";
 import { usePlanChange, usePlans } from "./queries";
@@ -112,7 +113,7 @@ function PlanView({ plan, plans, day }: { plan: Plan; plans: Plans; day: string 
   const { days, settings } = plan;
   const today = plans.localDate;
   const phases = phaseSchema.options.filter((phase) => days.some((item) => item.phase === phase));
-  const isHard = ({ kind }: Plan["days"][number]) => kind !== "easy" && kind !== "rest";
+  const isHard = (item: Plan["days"][number]) => !isEasyDay(item);
   const inPhase = (phase: Phase) => days.filter((item) => item.phase === phase);
   const firstOf = (from: Plan["days"]) =>
     from.find(({ localDate }) => localDate === today) ?? from.find(isHard) ?? from[0];
@@ -280,7 +281,8 @@ function PlanView({ plan, plans, day }: { plan: Plan; plans: Plans; day: string 
           Change races or kilometres ↗
         </button>
         <p>
-          {settings.currentWeekKm} km a week now, {settings.highestWeekKm} km at most.
+          {settings.currentWeekKm} km a week now, {settings.highestWeekKm} km at most
+          {settings.crossTraining.daysPerWeek > 0 && `, ${crossText(settings.crossTraining)}`}.
         </p>
       </div>
     </div>

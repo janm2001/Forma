@@ -32,8 +32,3 @@ export function useImport() {
     onSettled: refresh,
   });
 }
-export function useGarminCheck() {
-  return useMutation<{ connected: true }>({
-    mutationFn: () => request("/api/garmin/check", "check", { method: "POST" }),
-  });
-}

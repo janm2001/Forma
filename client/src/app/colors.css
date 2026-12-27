@@ -10,6 +10,7 @@
   --selection: #332025;
   --plot: #db495d;
   --secondary: #80848d;
+  --good: #45ac85;
 }
 [data-mode="light"] {
   --canvas: #f7f7f5;
@@ -22,4 +23,5 @@
   --selection: #f7e5e7;
   --plot: #bd2941;
   --secondary: #757a82;
+  --good: #2c8463;
 }

@@ -24,6 +24,7 @@ const weights: Record<DayKind, number> = {
   threshold: 30,
   easy: 0,
   rest: 0,
+  cross: 0,
   race: 0,
 };
 const isRacePace = ({ training }: Workout) => training === "racePace";

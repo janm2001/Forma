@@ -10,10 +10,10 @@ import {
   type Training,
 } from "@forma/contracts";
 import type { Ruled } from "./decisions";
-import { easyPace, paceNames } from "./paces";
+import { easyPace, paceNames, runningM } from "./paces";
 import { programs, type Side } from "./progressions";
 import { type Counted, phaseNames, phases, samePresence } from "./rules";
-import { beforeBlock, counts, easyDaysAfter } from "./schedule";
+import { beforeBlock, counts, easyDaysAfter, isEasyDay } from "./schedule";
 import {
   afterRace,
   beforeRace,
@@ -47,7 +47,7 @@ const shorterThan = (goal: PlannedRace) =>
 function trainingOf(day: StoredDay, goal: PlannedRace): Training[] {
   const { kind, title, text, distanceM } = day;
   const found: Training[] = [];
-  const hard = kind !== "easy" && kind !== "rest" && kind !== "race";
+  const hard = !isEasyDay(kind) && kind !== "race";
   // A long steady run at 85–90% does the same work as long threshold reps.
   if (kind === "threshold" || kind === "steady" || (hard && /@\s*threshold/i.test(text)))
     found.push("threshold");
@@ -146,11 +146,12 @@ export function checkPlan(
     const phase = week[0]?.phase ?? "general";
     const km = week.reduce((sum, { distanceM }) => sum + distanceM, 0) / 1000;
     const wanted = wantedKm.get(start) ?? 0;
+    const covered = week.reduce((sum, day) => sum + runningM(day, context.paces), 0) / 1000;
     // A few kilometres are too short for a run of their own.
-    if (isFull(week) && wanted - km >= 6 && km < wanted * 0.92)
+    if (isFull(week) && wanted - covered >= 6 && covered < wanted * 0.92)
       checks.push({
         localDate: firstOf(start),
-        message: `This week has ${Math.round(km)} of its ${Math.round(wanted)} km.${week.some(({ edited }) => edited) ? "" : " The rest doesn’t fit without longer easy runs."}`,
+        message: `This week has ${Math.round(covered)} of its ${Math.round(wanted)} km${covered > km ? ", with cross-training counted as running" : ""}.${week.some(({ edited }) => edited) ? "" : " The rest doesn’t fit without longer easy runs."}`,
       });
     if (isFull(week)) {
       const { least, most } = decide.perWeek(phase);

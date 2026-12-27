@@ -252,7 +252,7 @@
   width: 13px;
 }
 /* Workouts stand out from easy days. */
-.week :where(button:not([data-kind="easy"], [data-kind="rest"])) > span {
+.week :where(button:not([data-kind="easy"], [data-kind="cross"], [data-kind="rest"])) > span {
   color: var(--ink);
   font-weight: 700;
 }

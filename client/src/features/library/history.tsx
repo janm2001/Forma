@@ -119,7 +119,7 @@ export function History({
           {variation.label}{" "}
           <span>{variation.intent ? intentLabels[variation.intent] : "Needs review"}</span>
         </h1>
-        <div>
+        <div className={styles.controls}>
           <label>
             <span className={styles.hidden}>Period</span>
             <select
@@ -139,14 +139,14 @@ export function History({
             {variation.completions} full · {variation.partials} partial
           </p>
           {variation.partials > 0 && (
-            <label>
+            <label className={styles.check}>
               <input
                 type="checkbox"
                 checked={partials}
                 onChange={(event) =>
                   router.replace(link({ partials: event.target.checked }), { scroll: false })
                 }
-              />{" "}
+              />
               Include partial sessions
             </label>
           )}

@@ -16,6 +16,8 @@ export type Connection = z.infer<typeof connectionSchema>;
 export * from "./activities";
 export * from "./plans";
 export * from "./principles";
+export * from "./races";
+export * from "./settings";
 export * from "./workouts";
 export * from "./overview";
 

@@ -1,4 +1,6 @@
 import {
+  type CrossSport,
+  type PlanDay,
   expandSteps,
   type GoalRace,
   type PaceRace,
@@ -181,6 +183,24 @@ export function durationOf(steps: WorkoutStep[], paces: Paces) {
   );
   return Math.round(seconds);
 }
+
+const crossNames: Record<CrossSport, string> = {
+  bike: "Bike",
+  elliptical: "Elliptical",
+  swim: "Swim",
+  aquaJog: "Aqua jog",
+};
+/** Cross-training is planned by time, such as Bike 45 min. It adds no running kilometres. */
+export const crossTitle = (sport: CrossSport, durationS: number) =>
+  `${crossNames[sport]} ${Math.round(durationS / 60)} min`;
+/** The running a day stands for. Cross-training counts as the easy run it replaces. */
+export const runningM = (
+  { kind, text, distanceM }: Pick<PlanDay, "kind" | "text" | "distanceM">,
+  paces: Paces,
+) =>
+  kind === "cross"
+    ? distanceOf(readWorkout(text, paces)?.definition.steps ?? [], paces)
+    : distanceM;
 
 // Track reps such as 1200 m and 1600 m keep their metres.
 const amount = (metres: number) =>

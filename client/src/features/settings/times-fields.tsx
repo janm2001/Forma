@@ -1,13 +1,13 @@
-import { type PaceRace, type PlanSettings, paceRaceSchema } from "@forma/contracts";
-import { formatTime, paceLabels, readTime } from "./format";
-import styles from "./planner.module.css";
+import { type PaceRace, paceRaceSchema, type RaceTimes } from "@forma/contracts";
+import { formatTime, paceLabels, readTime } from "@/shared/race-time";
+import styles from "./settings.module.css";
 
 export type Times = Record<PaceRace, string>;
-export const timeTexts = (timesS?: PlanSettings["timesS"]) =>
+export const timeTexts = (timesS?: RaceTimes) =>
   Object.fromEntries(
     paceRaceSchema.options.map((race) => [race, timesS?.[race] ? formatTime(timesS[race]) : ""]),
   ) as Times;
-export const readTimes = (times: Times): PlanSettings["timesS"] =>
+export const readTimes = (times: Times): RaceTimes =>
   Object.fromEntries(
     paceRaceSchema.options.flatMap((race) => {
       const timeS = readTime(times[race]);
