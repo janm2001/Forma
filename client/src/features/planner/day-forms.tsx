@@ -1,7 +1,7 @@
 import type { DayKind, Plan, PlanDay } from "@forma/contracts";
 import { useState } from "react";
 import { editDay, swapDays } from "./actions";
-import { addDays, dayDate, dayTitle, kindLabels, monday } from "./format";
+import { addDays, amount, dayDate, dayTitle, kindLabels, monday } from "./format";
 import styles from "./planner.module.css";
 import { usePlanChange } from "./queries";
 
@@ -43,9 +43,20 @@ function FormFoot({
 }
 
 /** Changes one workout, by hand or with one from the list. */
-export function EditForm({ plan, day, onDirty, onClose }: FormProps) {
+export function EditForm({
+  plan,
+  day,
+  evening,
+  onDirty,
+  onClose,
+}: FormProps & {
+  // The second run of a day that isn't a special block.
+  evening?: PlanDay;
+}) {
   const [text, setText] = useState(day.text);
   const [kind, setKind] = useState<EditableKind>(day.kind === "race" ? "easy" : day.kind);
+  // A changed easy day becomes one run, unless the athlete wants two.
+  const [keepEvening, setKeepEvening] = useState(day.kind !== "easy");
   const { pending, error, run } = usePlanChange();
   const groups = [...new Set(plan.options.map(({ group }) => group))];
   const isPart = day.kind === "block";
@@ -56,8 +67,9 @@ export function EditForm({ plan, day, onDirty, onClose }: FormProps) {
       onSubmit={(event) => {
         event.preventDefault();
         const { localDate, part } = day;
+        const onlyRun = (evening && kind !== "rest" && !keepEvening) || undefined;
         run(
-          () => editDay(plan.id, { revision: plan.revision, localDate, part, kind, text }),
+          () => editDay(plan.id, { revision: plan.revision, localDate, part, kind, text, onlyRun }),
           onClose,
         );
       }}
@@ -125,6 +137,16 @@ export function EditForm({ plan, day, onDirty, onClose }: FormProps) {
                 : "This decides how many easy days should follow."}
         </small>
       </label>
+      {evening && kind !== "rest" && (
+        <label className={styles.check}>
+          <input
+            type="checkbox"
+            checked={keepEvening}
+            onChange={(event) => setKeepEvening(event.target.checked)}
+          />
+          Keep the evening run ({amount([evening], "km")})
+        </label>
+      )}
       <FormFoot
         label="Save workout"
         pending={pending}

@@ -1,6 +1,14 @@
 import type { DayKind } from "@forma/contracts";
 import { offset } from "../intervals/overview";
-import { crossTitle, distanceOf, easyPace, nameWorkout, readWorkout, runningM } from "./paces";
+import {
+  crossTitle,
+  distanceOf,
+  easyPace,
+  longestEasyKm,
+  nameWorkout,
+  readWorkout,
+  runningM,
+} from "./paces";
 import { titled, type Workout, withWarmUp } from "./progressions";
 import {
   daysBetween,
@@ -205,7 +213,7 @@ export function easyDays(week: PlanWeek, set: StoredDay[], context: PlanContext)
   left -= longKm;
 
   const limit = decide.easyRun(phase);
-  const longest = Math.round((limit.value * 60) / easyPace(paces));
+  const longest = longestEasyKm(limit.value, paces);
   const nextIs = (date: string, kind: DayKind) =>
     on(offset(date, 1)).some((day) => day.kind === kind);
   const open = free

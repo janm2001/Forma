@@ -56,6 +56,10 @@ export async function editTimes(plan: string, input: EditTimes) {
 export async function approvePlan(plan: string, revision: number) {
   return change(`${id.parse(plan)}/approve`, "POST", approvePlanSchema, { revision }, "approve");
 }
+/** Copies the approved plan into a draft. */
+export async function adjustPlan(plan: string, revision: number) {
+  return change(`${id.parse(plan)}/adjust`, "POST", approvePlanSchema, { revision });
+}
 export async function discardDraft(plan: string) {
   return change(id.parse(plan), "DELETE");
 }

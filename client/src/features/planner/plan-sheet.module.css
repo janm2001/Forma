@@ -1,0 +1,169 @@
+@page plan {
+  size: A4 landscape;
+  margin: 11mm 12mm 13mm;
+  @bottom-right {
+    content: "Forma  ·  " counter(page);
+    color: #5d6169;
+    font:
+      9pt Inter,
+      Arial,
+      sans-serif;
+  }
+}
+:global(body):has(.page) {
+  max-width: 1400px;
+}
+.empty {
+  padding: 28px 0;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 28px;
+  padding: 12px 0;
+}
+.actions p {
+  flex: 1 1 300px;
+  color: var(--muted);
+}
+.actions a {
+  text-decoration: none;
+}
+/* Paper is always light, whatever the theme. */
+.sheet {
+  page: plan;
+  overflow-x: auto;
+  margin-bottom: 48px;
+  padding: 32px;
+  background: #fff;
+  color: var(--ink);
+  font-size: 13px;
+  line-height: 1.4;
+  letter-spacing: 0;
+  font-variant-numeric: tabular-nums;
+  print-color-adjust: exact;
+}
+.sheet :is(h1, h2) {
+  font:
+    400 26px / 1.2 Anton,
+    Impact,
+    sans-serif;
+  text-align: center;
+}
+.lead {
+  margin: 4px 0 12px;
+  text-align: center;
+  font-size: 14px;
+}
+.sheet table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.sheet :is(th, td) {
+  padding: 6px 8px;
+  text-align: left;
+  vertical-align: top;
+}
+.sheet thead th {
+  background: var(--surface);
+  border-block: 1px solid var(--ink);
+}
+.schedule {
+  min-width: 940px;
+  table-layout: fixed;
+}
+.schedule th:first-child {
+  width: 62px;
+}
+.schedule tr {
+  break-inside: avoid;
+}
+.schedule [data-shaded] > * {
+  background: #f4f5f4;
+}
+.schedule .phase th {
+  border-block: 1px solid var(--ink);
+  background: #fff;
+  color: var(--mark);
+  font-size: 14px;
+  text-align: center;
+  break-after: avoid;
+}
+.phase {
+  break-after: avoid;
+}
+.schedule small {
+  display: block;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 400;
+  white-space: nowrap;
+}
+.schedule td {
+  overflow-wrap: break-word;
+}
+.schedule td > span {
+  display: block;
+}
+/* Workouts stand out from easy days. */
+.schedule [data-hard] > span:not(.total) {
+  font-weight: 700;
+}
+.schedule td > .total {
+  margin-top: 8px;
+  color: var(--muted);
+}
+.notes {
+  break-inside: avoid;
+  padding-top: 14px;
+}
+.legend {
+  break-before: page;
+  padding-top: 28px;
+}
+.notes h2 {
+  font-size: 18px;
+  text-align: left;
+}
+.legend h2 {
+  font-size: 22px;
+  text-align: left;
+}
+.legend > p {
+  margin: 6px 0 12px;
+}
+.legend tr {
+  break-inside: avoid;
+}
+.legend tbody tr:nth-child(even) {
+  background: #f4f5f4;
+}
+.notes ul {
+  margin: 4px 0 0;
+  padding-left: 20px;
+}
+
+@media print {
+  :global(body):has(.page) {
+    max-width: none;
+    padding: 0;
+    background: #fff;
+  }
+  :global(body):has(.page) > :global(header),
+  .actions {
+    display: none;
+  }
+  .sheet {
+    overflow: visible;
+    margin: 0;
+    padding: 0;
+    font-size: 8.5pt;
+  }
+  .schedule {
+    min-width: 0;
+  }
+  .legend {
+    padding-top: 0;
+  }
+}

@@ -122,6 +122,14 @@ export const planOptionSchema = z.object({
   text: z.string(),
 });
 export type PlanOption = z.infer<typeof planOptionSchema>;
+/** What a pace in this plan stands for. Hills and strides are run by feel and have no number. */
+export const planPaceSchema = z.object({
+  name: z.string(),
+  paceSPerKm: z.number().nullable(),
+  percentOf10k: z.number().nullable(),
+  meaning: z.string(),
+});
+export type PlanPace = z.infer<typeof planPaceSchema>;
 export const planSchema = z.object({
   id: z.uuid(),
   state: z.enum(["DRAFT", "APPROVED"]),
@@ -130,6 +138,10 @@ export const planSchema = z.object({
   // Seconds per kilometre that you can hold now, and in the A race.
   pacesSPerKm: z.record(paceRaceSchema, z.number()),
   goalPaceSPerKm: z.number(),
+  // Every pace the workouts use, from the slowest to the fastest.
+  legend: z.array(planPaceSchema),
+  // The most kilometres of one easy run in each phase.
+  longestEasyKm: z.record(phaseSchema, z.int().positive()),
   days: z.array(planDaySchema),
   checks: z.array(planCheckSchema),
   options: z.array(planOptionSchema),
@@ -151,6 +163,8 @@ export const editDaySchema = z.strictObject({
   part,
   kind: dayKindSchema.exclude(["race"]),
   text: z.string().trim().max(1500),
+  // Removes the evening run, so this is the only run of the day.
+  onlyRun: z.boolean().optional(),
 });
 export type EditDay = z.infer<typeof editDaySchema>;
 export const swapDaysSchema = z.strictObject({
@@ -161,4 +175,5 @@ export const swapDaysSchema = z.strictObject({
 export type SwapDays = z.infer<typeof swapDaysSchema>;
 export const editTimesSchema = z.strictObject({ revision, timesS: timesSchema, goalTimeS: timeS });
 export type EditTimes = z.infer<typeof editTimesSchema>;
+/** Approving and adjusting only need the plan as the athlete saw it. */
 export const approvePlanSchema = z.strictObject({ revision });

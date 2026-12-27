@@ -3,6 +3,7 @@ import {
   type EditDay,
   type EditTimes,
   type Plan,
+  type Phase,
   type PlanDay,
   type PlanSettings,
   type Plans,
@@ -23,6 +24,8 @@ import { Database } from "../database/database";
 import { todayInZagreb } from "../intervals/calendar";
 import { buildPlan } from "./build-plan";
 import { checkPlan } from "./check-plan";
+import { decisions } from "./decisions";
+import { planLegend } from "./legend";
 import { planOptions } from "./options";
 import {
   crossTitle,
@@ -30,6 +33,7 @@ import {
   durationOf,
   easyPace,
   goalRace,
+  longestEasyKm,
   nameWorkout,
   type Paces,
   paceAt,
@@ -52,6 +56,9 @@ const stale = () =>
     code: "stalePlan",
     message: "This plan changed since you opened it. Reload the page before changing it.",
   });
+/** Two requests at once would leave two drafts. The database only allows one. */
+const onlyDraft = (error: unknown) =>
+  error instanceof Error && "code" in error && error.code === "P2002" ? stale() : error;
 const fixedDay = (message: string) => new ConflictException({ code: "fixedDay", message });
 
 const toStored = ({ planId: _, localDate, part, phase, kind, ...day }: DayRow): StoredDay => ({
@@ -136,16 +143,17 @@ export class PlansService {
           }),
         ]);
       } catch (error) {
-        // Two requests at once would leave two drafts.
-        if (error instanceof Error && "code" in error && error.code === "P2002") throw stale();
-        throw error;
+        throw onlyDraft(error);
       }
     });
     return this.current();
   }
 
   /** Changes one run. The evening run of an easy or threshold day can be added and removed. */
-  async editDay(id: string, { revision, localDate, part, kind, text }: EditDay): Promise<Plans> {
+  async editDay(
+    id: string,
+    { revision, localDate, part, kind, text, onlyRun }: EditDay,
+  ): Promise<Plans> {
     const principles = await this.principles.list();
     return this.change(id, revision, ({ settings, days }) => {
       const same = this.openDay(days, localDate);
@@ -159,6 +167,8 @@ export class PlansService {
         throw fixedDay("An evening run can only be easy.");
       if (isEvening && first?.kind === "rest")
         throw fixedDay("This is a rest day. Change it to an easy run first.");
+      if (onlyRun && (isBlock || isEvening))
+        throw fixedDay("Change the first run of the day to make it the only one.");
       const dates = [localDate];
       const others = same.filter((item) => item.part !== part);
       if (isEvening && kind === "rest")
@@ -179,6 +189,7 @@ export class PlansService {
       // Other reps or kilometres leave it the same workout, with the same reason.
       if (
         !isCross &&
+        !(onlyRun && others.length) &&
         day.part === part &&
         kind === day.kind &&
         shapeOf(planned) === shapeOf(day.text)
@@ -205,7 +216,7 @@ export class PlansService {
         link: null,
         principleKeys: [],
       };
-      const keepsOthers = kind === "block" || (!isBlock && kind !== "rest");
+      const keepsOthers = kind === "block" || (!isBlock && kind !== "rest" && !onlyRun);
       return { days: [...(keepsOthers ? others : []), changed], dates };
     });
   }
@@ -272,6 +283,29 @@ export class PlansService {
     return this.current();
   }
 
+  /** Copies the approved plan into a draft. It stays active until the draft is approved. */
+  async adjust(id: string, revision: number): Promise<Plans> {
+    await this.database.run(async (db) => {
+      const row = await db.trainingPlan.findFirst({
+        where: { id, revision, state: "APPROVED" },
+        include: withDays,
+      });
+      if (!row) throw stale();
+      const days = row.days.map(({ planId: _, ...day }) => day);
+      try {
+        await db.trainingPlan.create({
+          data: {
+            settings: planSettingsSchema.parse(row.settings),
+            days: { createMany: { data: days } },
+          },
+        });
+      } catch (error) {
+        throw onlyDraft(error);
+      }
+    });
+    return this.current();
+  }
+
   async discard(id: string): Promise<Plans> {
     await this.database.run(async (db) => {
       const { count } = await db.trainingPlan.deleteMany({ where: { id, state: "DRAFT" } });
@@ -294,7 +328,7 @@ export class PlansService {
     return same;
   }
 
-  /** Replaces the given dates, unless the plan changed in the meantime. */
+  /** Replaces the given dates of a draft, unless it changed in the meantime. */
   private async change(
     id: string,
     revision: number,
@@ -306,10 +340,15 @@ export class PlansService {
   ): Promise<Plans> {
     await this.database.run(async (db) => {
       const row = await db.trainingPlan.findFirst({
-        where: { id, revision, state: { not: "ARCHIVED" } },
+        where: { id, state: { not: "ARCHIVED" } },
         include: withDays,
       });
-      if (!row) throw stale();
+      if (row?.state === "APPROVED")
+        throw new ConflictException({
+          code: "approvedPlan",
+          message: "This plan is approved. Choose Adjust plan to change it.",
+        });
+      if (row?.revision !== revision) throw stale();
       const { settings, days, dates } = edit({
         settings: planSettingsSchema.parse(row.settings),
         days: row.days.map(toStored),
@@ -346,6 +385,8 @@ function present(row: Row, state: Plan["state"], principles: Principle[]): Plan 
   const settings = planSettingsSchema.parse(row.settings);
   const paces = pacesOf(settings);
   const days = row.days.map(toStored);
+  const { easyRun } = decisions(principles, goalRace(settings).race);
+  const longest = (phase: Phase) => longestEasyKm(easyRun(phase).value, paces);
   const titles = new Map(principles.map(({ key, title }) => [key, title]));
   const raceDuration = ({ localDate, distanceM }: Pick<StoredDay, "localDate" | "distanceM">) => {
     const race = settings.races.find((item) => item.localDate === localDate);
@@ -361,6 +402,12 @@ function present(row: Row, state: Plan["state"], principles: Principle[]): Plan 
     settings,
     pacesSPerKm: paces.current,
     goalPaceSPerKm: paces.goal,
+    legend: planLegend(days, settings),
+    longestEasyKm: {
+      general: longest("general"),
+      supportive: longest("supportive"),
+      specific: longest("specific"),
+    },
     days: days.map(({ principleKeys, ...day }): PlanDay => {
       const steps = readWorkout(day.text, paces)?.definition.steps ?? [];
       return {

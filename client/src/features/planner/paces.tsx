@@ -44,9 +44,11 @@ export function Paces({ plan }: { plan: Plan }) {
               );
             })}
           </dl>
-          <button type="button" onClick={() => setEditing(true)}>
-            New race times
-          </button>
+          {plan.state === "DRAFT" && (
+            <button type="button" onClick={() => setEditing(true)}>
+              New race times
+            </button>
+          )}
         </>
       )}
     </section>

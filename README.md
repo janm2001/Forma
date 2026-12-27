@@ -69,8 +69,8 @@ Set `GARMIN_API_KEY` in `api/.env` to your [Garmin Connect Personal API](https:/
 Run `npm run migrate -w api`, restart Forma and open [Settings](http://127.0.0.1:3000/settings). It holds what the planner needs to know about your week. The plan form starts from the same values and saves them back, so there is one answer. Changing Settings never changes a plan. Build a new draft to use them.
 
 - **Times you can run now** set your training paces. One is enough. **New race times** in the planner saves them here too. The goal time belongs to the race, so it stays in the plan.
-- **Km a week now** and **Most km a week** are where a plan starts and the highest week it reaches.
-- **Cross-training** is off by default. One to three days a week replace an easy run with the same time on the bike, on the elliptical, swimming or aqua jogging. The days after hard work come first. Workouts, the day before a race and the last week stay. The kilometres of a replaced run are not moved to other days, so you run less.
+- **Km a week now** and **Most km a week** are where a plan starts and the highest week it reaches, before cross-training replaces some of the running.
+- **Cross-training** is off by default. One to three days a week replace an easy run with the same time on the bike, on the elliptical, swimming or aqua jogging. The days after hard work come first. Workouts, the day before a race and the last week stay. The kilometres of a replaced run are not moved to other days, so you run less while the total work stays about the same.
 
 ## Coaching principles
 
@@ -87,11 +87,12 @@ Run `npm run migrate -w api`, restart Forma and open [Principles](http://127.0.0
 Run `npm run migrate -w api`, restart Forma and open [Planner](http://127.0.0.1:3000/planner). Enter an A race with a goal time, any B and C races, at least one time you can run now and your kilometres a week. Forma builds every day backward from the A race with fixed rules, without AI. The A race can be 1500 m, 3K, 5K, 10K or half marathon, from 4 weeks to a year away. B and C races can have any distance or time, such as `800 m`, `10 miles` or `1 h`.
 
 1. **Draft.** Select a day to see the workout, its paces, why it is there and which principle it follows. **Check** lists every rule or principle the plan misses. It never blocks you.
-2. **Change a day.** Press **−** or **+** to change the reps or kilometres. This saves right away. You can also pick or write another workout, swap two days, and add or remove an evening run. Your change never moves other days. Races only move under **Change races or kilometres**.
-3. **Approve plan.** Overview and Planner then show today’s workout with **Open in Create workout**. Sending it stays a separate step.
-4. **New race times** gives every coming workout new paces. **Change races or kilometres** builds a new draft. Past days and days you changed stay, and the approved plan stays active until you approve the draft.
+2. **Change a day.** Press **−** or **+** to change the reps or kilometres. This saves right away. You can also pick or write another workout, swap two days, and add or remove an evening run. **Make it one 13 km run** turns an easy double into one run, up to your longest easy run. **Change workout** asks whether the evening run stays. Your change never moves other days. Races only move under **Races and kilometres**.
+3. **Approve plan.** The plan is then final. Overview and Planner show today’s workout with **Open in Create workout**. Sending it stays a separate step.
+4. **Adjust plan** copies the approved plan into a draft. There you can change days, **New race times** gives every coming workout new paces, and **Races and kilometres** builds the plan again. Past days and days you changed stay. The approved plan stays active until you approve the draft, and **Discard** drops your changes.
+5. **Export PDF** opens the plan as a printed schedule with one row per week, after John Davis’s 10K plan. Select **Save as PDF** and choose Save as PDF as the printer. The last page explains every pace the plan uses. It works for a draft and for the approved plan.
 
-The **km / min** switch above the calendar shows every run and week in kilometres or in time. The browser remembers it.
+Each week shows the kilometres you run and the total time of all training. Cross-training counts only toward the time. The **km / min** switch decides which one stands out, and shows every run in kilometres or in time. The browser remembers it.
 
 How a plan is made:
 
@@ -122,7 +123,7 @@ The workouts come from John Davis’s [percentages for each race](https://runnin
 | client/src/features/library | Workout library, session history charts and run editor |
 | client/src/features/principles | Principles journal and rule editor |
 | client/src/features/settings | Weekly kilometres, cross-training and race times |
-| client/src/features/planner | Plan setup, calendar, day changes, paces and check list |
+| client/src/features/planner | Plan setup, calendar, day changes, paces, check list and the printed schedule |
 | client/src/features/overview | Today, activity summaries and interactive Recharts graphs |
 | client/src/shared/sync.tsx | App-wide query cache, refresh and Zagreb date change |
 | api/src/modules/intervals | Provider access, multisport aggregation and wellness history |

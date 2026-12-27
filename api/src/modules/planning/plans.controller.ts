@@ -82,6 +82,18 @@ export class PlansController {
     return this.plans.approve(id, read(approvePlanSchema, body).revision);
   }
 
+  /** Copies the approved plan into a draft, where it can change. */
+  @Post(":id/adjust")
+  @HttpCode(200)
+  adjust(
+    @Param("id", ParseUUIDPipe) id: string,
+    @Body() body: unknown,
+    @Headers("x-forma-action") action?: string,
+  ) {
+    allow(action, "edit");
+    return this.plans.adjust(id, read(approvePlanSchema, body).revision);
+  }
+
   @Delete(":id")
   discard(@Param("id", ParseUUIDPipe) id: string, @Headers("x-forma-action") action?: string) {
     allow(action, "edit");

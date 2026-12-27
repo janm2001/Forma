@@ -10,7 +10,7 @@ import {
   type Training,
 } from "@forma/contracts";
 import type { Ruled } from "./decisions";
-import { easyPace, paceNames, runningM } from "./paces";
+import { durationOf, easyPace, paceNames, readWorkout, runningM } from "./paces";
 import { programs, type Side } from "./progressions";
 import { type Counted, phaseNames, phases, samePresence } from "./rules";
 import { beforeBlock, counts, easyDaysAfter, isEasyDay } from "./schedule";
@@ -139,6 +139,15 @@ export function checkPlan(
       message: `${day.title} takes about ${Math.round(minutesOf(day))} minutes. The longest easy run is ${decide.easyRun(day.phase).value}. Add an evening run instead.`,
     });
 
+  const crossMinutes = (week: StoredDay[]) =>
+    Math.round(
+      week
+        .filter(({ kind }) => kind === "cross")
+        .reduce((sum, { text }) => {
+          const steps = readWorkout(text, context.paces)?.definition.steps ?? [];
+          return sum + durationOf(steps, context.paces);
+        }, 0) / 60,
+    );
   const hasSides = programs[goal.race].supportive.flat().some(({ side }) => side);
   const wantedKm = new Map(layWeeks(context).map((week) => [week.startsOn, week.targetKm]));
   let highest = settings.currentWeekKm;
@@ -148,11 +157,16 @@ export function checkPlan(
     const wanted = wantedKm.get(start) ?? 0;
     const covered = week.reduce((sum, day) => sum + runningM(day, context.paces), 0) / 1000;
     // A few kilometres are too short for a run of their own.
-    if (isFull(week) && wanted - covered >= 6 && covered < wanted * 0.92)
-      checks.push({
-        localDate: firstOf(start),
-        message: `This week has ${Math.round(covered)} of its ${Math.round(wanted)} km${covered > km ? ", with cross-training counted as running" : ""}.${week.some(({ edited }) => edited) ? "" : " The rest doesn’t fit without longer easy runs."}`,
-      });
+    if (isFull(week) && wanted - covered >= 6 && covered < wanted * 0.92) {
+      const cross = crossMinutes(week);
+      const has = cross
+        ? `${Math.round(km)} km of running and ${cross} minutes of cross-training. Its target is ${Math.round(wanted)} km`
+        : `${Math.round(km)} of its ${Math.round(wanted)} km`;
+      const why = week.some(({ edited }) => edited)
+        ? ""
+        : " The rest doesn’t fit without longer easy runs.";
+      checks.push({ localDate: firstOf(start), message: `This week has ${has}.${why}` });
+    }
     if (isFull(week)) {
       const { least, most } = decide.perWeek(phase);
       const inWeek = week.filter(({ part, kind }) => part === 1 && counts(kind));

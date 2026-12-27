@@ -113,33 +113,47 @@ export function goalRace({ races: all }: PlanSettings) {
 const targets =
   /(?:(\d+(?:\.\d+)?)\s*(min|km|m|s)\s*(?:float\s*)?)?@\s*(?:(\d{2,3}(?:\.\d+)?)%\s*(?:of\s+)?)?(goal|threshold|800m|1500m|3k|5k|10k|half(?:[ -]?marathon)?|hm)\b(?:\s+pace\b)?/gi;
 
+/** A pace in a text, such as @95% 10k or 6x1km @threshold. */
+export interface PaceUse {
+  key: "goal" | "threshold" | PaceRace;
+  percent: number;
+  // The length of the rep, such as 1 km. It decides the pace of controlled threshold.
+  length?: string;
+  paceSPerKm: number;
+}
+function readPace(match: RegExpMatchArray | string[], { current, goal }: Paces): PaceUse {
+  const [, amount, unit = "m", share, name = ""] = match;
+  const lower = name.toLowerCase();
+  const key = (/^h/.test(lower) ? "half" : lower) as PaceUse["key"];
+  const ten = current["10k"];
+  let pace: number;
+  if (key === "goal") pace = goal;
+  else if (key === "threshold") {
+    // Time counts as distance at threshold pace: ten minutes are about 3 km.
+    const perUnitM = { km: 1000, m: 1, min: 60000 / (ten * 1.05), s: 1000 / (ten * 1.05) };
+    const repM = Number(amount ?? 1000) * perUnitM[unit.toLowerCase() as keyof typeof perUnitM];
+    pace = atPercent(ten, thresholdPercent(repM));
+  } else pace = current[key];
+  const percent = Number(share ?? 100);
+  return {
+    key,
+    percent,
+    length: amount && `${amount} ${unit.toLowerCase()}`,
+    paceSPerKm: Math.round(atPercent(pace, percent)),
+  };
+}
+/** Every pace a text uses. Fixed paces such as @3:20/km explain themselves. */
+export const pacesIn = (text: string, paces: Paces) =>
+  [...text.matchAll(targets)].map((match) => readPace(match, paces));
+
 /** Replaces @goal, @threshold, @10k and @95% 10k with a pace in minutes per kilometre. */
-export function resolveText(text: string, { current, goal }: Paces) {
-  return text.replace(
-    targets,
-    (
-      match,
-      amount: string | undefined,
-      unit: string | undefined,
-      percent: string | undefined,
-      name: string,
-    ) => {
-      const key = name.toLowerCase();
-      const ten = current["10k"];
-      let pace: number;
-      if (key === "goal") pace = goal;
-      else if (key === "threshold") {
-        const length = Number(amount ?? 1000);
-        // Time counts as distance at threshold pace: ten minutes are about 3 km.
-        const perUnitM = { km: 1000, m: 1, min: 60000 / (ten * 1.05), s: 1000 / (ten * 1.05) };
-        const repM = length * (perUnitM[unit?.toLowerCase() as keyof typeof perUnitM] ?? 1);
-        pace = atPercent(ten, thresholdPercent(repM));
-      } else pace = current[(/^h/.test(key) ? "half" : key) as PaceRace];
-      const seconds = Math.round(atPercent(pace, Number(percent ?? 100)));
-      const fixed = `@${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}/km`;
-      return match.slice(0, match.indexOf("@")) + fixed;
-    },
-  );
+export function resolveText(text: string, paces: Paces) {
+  return text.replace(targets, (...match: string[]) => {
+    const { paceSPerKm } = readPace(match, paces);
+    const [whole = ""] = match;
+    const fixed = `@${Math.floor(paceSPerKm / 60)}:${String(paceSPerKm % 60).padStart(2, "0")}/km`;
+    return whole.slice(0, whole.indexOf("@")) + fixed;
+  });
 }
 
 /** Reads a planned workout. An easy day without text has no steps. */
@@ -149,6 +163,9 @@ export function readWorkout(text: string, paces: Paces): WorkoutPreview | null {
 
 /** Relaxed running, about 4:37/km for a 31:55 10K. */
 export const easyPace = ({ current }: Pick<Paces, "current">) => current["10k"] * 1.45;
+/** The kilometres of the longest easy run, from its minutes. */
+export const longestEasyKm = (minutes: number, paces: Pick<Paces, "current">) =>
+  Math.round((minutes * 60) / easyPace(paces));
 
 /** Pairs each step with its pace. Recoveries without one are a slow jog. */
 function pacedSteps(steps: WorkoutStep[], paces: Paces) {

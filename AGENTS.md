@@ -137,6 +137,7 @@ The planner in `api/src/modules/planning` builds a complete dated plan from the 
 | `schedule.ts` | The best weekdays for them, different from the week before. It only considers layouts that respect recovery. |
 | `place-workouts.ts`, `fill-week.ts`, `build-plan.ts` | Special block, easy days and the final days with their reasons |
 | `settings.service.ts`, `recent-km.ts` | Weekly kilometres, cross-training and race times from Settings, and what the imported runs show |
+| `legend.ts` | What each pace of a plan stands for, for the exported schedule |
 | `check-plan.ts` | Every rule or principle the finished plan misses |
 
 ### Rules to keep
@@ -149,13 +150,15 @@ The planner in `api/src/modules/planning` builds a complete dated plan from the 
 6. Workouts keep symbolic paces, so new race times change coming days. Write the numbers into past days before the paces change.
 7. A rebuild keeps past days and edited days. Races come from the plan settings and are never edited as days.
 8. Missed principles, short plans and conflicts are named in **Check**. They never block the athlete.
-9. A draft never counts as the plan. Approval archives the previous one. Nothing is sent from the planner.
+9. A draft never counts as the plan. Approval archives the previous one. An approved plan is final: the API refuses every change to it, and **Adjust plan** copies it into a draft. Nothing is sent from the planner.
 10. Never spread easy kilometres evenly. The day after hard work stays short and the freshest days take the rest, as a double when one run would pass the longest easy run. Strides and hill sprints count within that run.
 11. An athlete's edit changes only that day. A change of reps or distance keeps the workout's name, reason and source.
 12. In the race supportive phase of 1500 m, 3K and 5K, every week trains both sides of race pace: one workout slower and one faster, next to threshold. Hills take turns with the fast reps. A race replaces the workout on its own side. Never let threshold push out the speed.
 13. Threshold plus, threshold reps followed by short fast reps, is a threshold day with the recovery of a hard workout.
 14. Only the A race comes from a list, because it needs its own workouts. B and C races can have any distance or time. A race up to 800 m needs the recovery of a hard workout.
-15. Cross-training is off unless the athlete asks for it. It replaces easy runs with the same time, first after hard work, and never a workout, the day before a race or the last week. The replaced kilometres never move to other days.
+15. Cross-training is off unless the athlete asks for it. It replaces easy runs with the same time, first after hard work, and never a workout, the day before a race or the last week. The replaced kilometres never move to other days. Always show running kilometres and total training time separately, and never count cross-training as kilometres.
+16. An easy double becomes one run with the kilometres of both, up to the longest easy run. Changing a workout never leaves a second run the athlete didn’t ask to keep.
+17. The exported schedule and its legend read the paces from the workout texts, so they always match the plan.
 
 Plans have two models. `TrainingPlan` has a state (draft, approved or archived), a revision and the settings: races, goal time, times the athlete can run now and weekly kilometres. Older plans still hold workout days, which are ignored. `PlanDay` is one day, or one part of a special block or a day with an evening run. They replace the proposed TrainingBlock and Race for now. `TrainingSettings` is one row with the weekly kilometres, cross-training and the times the athlete can run now. The plan form and Settings both save it, and a plan keeps its own copy. PlannedSession remains the record of what was sent.
 
