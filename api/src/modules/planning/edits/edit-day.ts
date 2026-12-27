@@ -19,7 +19,7 @@ const shapeOf = (text: string) => text.replace(/\d+(?=\s*[x×])|\d+(\.\d+)?(?=\s
 /** Changes one run. The evening run of an easy or threshold day can be added and removed. */
 export function editDay(
   { settings, days }: EditablePlan,
-  { localDate, part, kind, text, onlyRun }: EditDay,
+  { localDate, part, kind, text, onlyRun }: Omit<EditDay, "revision">,
   principles: Principle[],
 ): PlanEdit {
   const same = openDay(days, localDate);

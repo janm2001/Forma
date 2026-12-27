@@ -1,10 +1,12 @@
 import {
   type ActivityDetail,
+  type Catalog,
   type ImportRange,
   type ImportStatus,
   isImporting,
   type Library,
   type LibraryRange,
+  type PlannedRace,
   type RaceRuns,
   type RunsPage,
 } from "@forma/contracts";
@@ -39,6 +41,14 @@ export function useRaces() {
   return useQuery<RaceRuns>({
     queryKey: ["activities", "library", "races"],
     queryFn: ({ signal }) => request("/api/activities/races", "refresh", { signal }),
+  });
+}
+/** Every workout for a race. Without a race it is the one of the current plan. */
+export function useCatalog(race: PlannedRace | undefined) {
+  return useQuery<Catalog>({
+    queryKey: ["plans", "catalog", race],
+    queryFn: ({ signal }) =>
+      request(`/api/planning/catalog${race ? `?race=${race}` : ""}`, "refresh", { signal }),
   });
 }
 // Never refetch under an open editor. Saving returns the new revision.

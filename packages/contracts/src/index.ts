@@ -1,4 +1,6 @@
 export * from "./activities";
+export * from "./catalog";
+export * from "./gaps";
 export * from "./health";
 export * from "./intervals";
 export * from "./overview";

@@ -6,6 +6,7 @@ export type Recovery = Record<keyof RecoveryDays, number>;
 export interface Fixed {
   day: number;
   kind: DayKind;
+  racePace?: boolean;
   // Easy days needed before it.
   before: number;
   // Easy days needed after it, when its kind doesn't decide that.

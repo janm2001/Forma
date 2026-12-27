@@ -4,7 +4,8 @@ import { isEasyDay } from "../builder/schedule";
 import { paceNames } from "../paces/paces";
 import type { Side } from "../workouts/workout";
 
-const usesPace = ({ title, text }: StoredDay, races: PaceRace[]) =>
+type Read = Pick<StoredDay, "kind" | "title" | "text" | "distanceM">;
+const usesPace = ({ title, text }: Read, races: PaceRace[]) =>
   races.some(
     (race) => new RegExp(`@\\s*${race}\\b`, "i").test(text) || title.includes(paceNames[race]),
   );
@@ -12,7 +13,7 @@ const shorterThan = (goal: PlannedRace) =>
   paceRaceSchema.options.slice(0, paceRaceSchema.options.indexOf(goal));
 
 /** Reads the training from the day itself, so changed days count too. Past days have fixed paces. */
-export function trainingOf(day: StoredDay, goal: PlannedRace): Training[] {
+export function trainingOf(day: Read, goal: PlannedRace): Training[] {
   const { kind, title, text, distanceM } = day;
   const found: Training[] = [];
   const hard = !isEasyDay(kind) && kind !== "race";
@@ -21,7 +22,8 @@ export function trainingOf(day: StoredDay, goal: PlannedRace): Training[] {
     found.push("threshold");
   if (/hill/i.test(title)) found.push("hills");
   if (/6x100m/.test(text) || /stride/i.test(title)) found.push("strides");
-  if (hard && (/@\s*(100%\s*)?goal/i.test(text) || /race pace/i.test(title)))
+  // Coaches build up to race pace with a few sessions at 97–99% of it.
+  if (hard && (/@\s*((9[789]|100)%\s*)?goal/i.test(text) || /race pace|at 9[789]%/i.test(title)))
     found.push("racePace");
   if (
     hard &&

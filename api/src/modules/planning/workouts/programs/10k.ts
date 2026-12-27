@@ -1,10 +1,11 @@
 import { davis10k, mixed } from "../sources";
-import { type Program, racePaceStep } from "../workout";
+import { type Program, racePaceStep, type Workout } from "../workout";
 import {
   block,
   hills,
   ladder,
   longReps,
+  nextOf,
   speed,
   steady,
   steps,
@@ -39,6 +40,8 @@ const sets5k = speed(
   "2×(6×500 m) at 105%",
 );
 
+const speeds: Workout[] = [speed("5x1km @105% goal 150s jog"), speed("6x1km @105% goal 150s jog")];
+
 export const program10k: Program = {
   thresholdKm: 12,
   racePace: steps(davis10k, [
@@ -47,6 +50,7 @@ export const program10k: Program = {
     "5x2km @goal 3min jog",
     "1x3km @goal 3min jog after last, 2x2km @goal 3min jog after last, 1x1km @goal",
   ]),
+  speed: speeds,
   generalSteady: [steady(14, "@85% 10k", davis10k), steady(16, "@85% 10k", davis10k)],
   thresholdPlus: [
     davisPlus10k,
@@ -75,10 +79,10 @@ export const program10k: Program = {
   specific: [
     [tuneUp("4x1200m")],
     [racePaceStep, longReps(2000, 8)],
-    [longReps(1000, 10), speed("6x1km @105% goal 150s jog")],
+    [longReps(1000, 10), nextOf("speed", speeds)],
     [racePaceStep, steady(15, "@90% goal", davis10k)],
     [racePaceStep, longReps(2000, 12)],
-    [longReps(3000, 12), speed("5x1km @105% goal 150s jog")],
+    [longReps(3000, 12), nextOf("speed", speeds)],
   ],
   blocks: {
     supportive: block(

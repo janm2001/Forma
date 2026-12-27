@@ -1,6 +1,6 @@
 import type { Training } from "@forma/contracts";
 import { davis10k, davisEvents, rubio } from "./sources";
-import type { Workout } from "./workout";
+import type { Strand, Workout } from "./workout";
 
 /** Adds the usual warm-up and cool-down when a workout has none. */
 export const withWarmUp = (text: string, warmUpKm = 3) =>
@@ -137,5 +137,35 @@ export const pyramid = (sets: number) =>
     })
     .join(", ");
 
+/** Sets such as 2×(5×300 m): a short recovery between reps and a long one between sets. */
+export const inSets = (sets: number, reps: number, rep: string, between: string, rest: string) =>
+  Array.from({ length: sets }, (_, i) => {
+    const last = i === sets - 1 ? `1x${rep}` : `1x${rep} ${rest} after last`;
+    return `${reps - 1}x${rep} ${between} after last, ${last}`;
+  }).join(", ");
+/** One set of different reps, repeated. Without a recovery between them the reps run on. */
+export const mixedSets = (sets: number, reps: string[], between: string, rest: string) =>
+  Array.from({ length: sets }, (_, set) =>
+    reps.map((rep, i) => {
+      if (i < reps.length - 1) return between ? `1x${rep} ${between} after last` : `1x${rep}`;
+      return set < sets - 1 ? `1x${rep} ${rest} after last` : `1x${rep}`;
+    }),
+  )
+    .flat()
+    .join(", ");
+export const atRacePace = (text: string, link: string, title?: string): Workout => ({
+  kind: "workout",
+  training: "racePace",
+  text,
+  link,
+  title,
+});
 /** Race pace workouts with one source, from the first to the last. */
-export const steps = (link: string, texts: string[]) => texts.map((text) => ({ text, link }));
+export const steps = (link: string, texts: string[]) => texts.map((text) => atRacePace(text, link));
+/** The place of a session in a week. Its last one stands in until the dates are known. */
+export const nextOf = (strand: Strand, workouts: Workout[]): Workout => ({
+  kind: "workout",
+  text: "",
+  ...workouts.at(-1),
+  strand,
+});

@@ -2,6 +2,9 @@ import type { PlanCheck } from "@forma/contracts";
 import { daysBetween } from "../../../common/dates";
 import type { StoredDay } from "../builder/plan-context";
 import { isEasyDay } from "../builder/schedule";
+import { peakDays } from "../builder/specific-work";
+import { readWorkout } from "../paces/paces";
+import { demandOf } from "../workouts/demand";
 import { mainSet } from "../workouts/vary";
 import { trainingOf } from "./read-training";
 import type { ReviewedPlan } from "./reviewed-plan";
@@ -38,4 +41,25 @@ export function checkRacePace({ events, context }: ReviewedPlan): PlanCheck[] {
     return trainingOf(day, goal.race).includes("racePace") && left >= 10 && left <= 14;
   });
   return lastWork ? [] : [{ message: "There is no race pace workout 10–14 days before the race." }];
+}
+
+/** Later there is no time to recover from the biggest race pace workout. Earlier its effect is lost. */
+export function checkPeak({ events, context }: ReviewedPlan): PlanCheck[] {
+  const { goal, paces } = context;
+  const sessions = events.flatMap((day) =>
+    day.kind === "workout" && trainingOf(day, goal.race).includes("racePace")
+      ? [{ day, demand: demandOf(readWorkout(day.text, paces)?.definition.steps ?? []) }]
+      : [],
+  );
+  const most = Math.max(...sessions.map(({ demand }) => demand));
+  const biggest = sessions.filter(({ demand }) => demand === most).at(-1)?.day;
+  if (!biggest) return [];
+  const left = daysBetween(biggest.localDate, goal.localDate);
+  if (left >= 10 && left <= peakDays.most) return [];
+  return [
+    {
+      localDate: biggest.localDate,
+      message: `The biggest race pace workout is ${left} days before the race. 10–${peakDays.most} days before is better.`,
+    },
+  ];
 }

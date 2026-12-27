@@ -73,11 +73,13 @@ function otherReps(workout: Workout): Workout[] {
 }
 
 const shortReps = /\b(\d+)x400m @threshold/;
+/** Past days have a fixed pace, but only threshold has this many reps. */
+const keptReps = /\b(\d+)x400m\b/;
 const usualReps = 20;
 /** The first time with many 400 m reps has 20, so the athlete can get used to it. */
 function startWithUsualReps(workouts: Workout[], kept: string[]) {
   const repsOf = (text: string) => Number(shortReps.exec(text)?.[1] ?? 0);
-  let isUsed = kept.some((text) => repsOf(text) >= usualReps);
+  let isUsed = kept.some((text) => Number(keptReps.exec(text)?.[1] ?? 0) >= usualReps);
   return workouts.map((workout) => {
     const { text, own } = workout;
     const reps = repsOf(text);
@@ -91,7 +93,7 @@ function startWithUsualReps(workouts: Workout[], kept: string[]) {
 
 /**
  * Changes workouts that would come back unchanged. Toward the race specific phase they grow, so the
- * last one keeps its size. In that phase they get smaller, except race pace, which always grows.
+ * last one keeps its size. In that phase they get smaller, except the sessions that grow toward the race.
  * The kind of workout stays, and so does everything the athlete wrote.
  */
 export function varyWorkouts(planned: Planned[], kept: string[], paces: Paces): Workout[] {
@@ -102,7 +104,7 @@ export function varyWorkouts(planned: Planned[], kept: string[], paces: Paces): 
 
   const result = planned.map(({ workout }) => workout);
   const grows = ({ workout, phase }: Planned) =>
-    phase !== "specific" || workout.training === "racePace";
+    phase !== "specific" || workout.strand !== undefined;
   const indexes = planned.map((_, i) => i);
   const order = [
     ...indexes.filter((i) => planned[i] && grows(planned[i])).reverse(),

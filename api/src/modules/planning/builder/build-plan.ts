@@ -2,30 +2,13 @@ import type { PlanSettings, Principle } from "@forma/contracts";
 import { monday, offset } from "../../../common/dates";
 import { distanceOf, nameWorkout, readWorkout } from "../paces/paces";
 import { varyWorkouts } from "../workouts/vary";
-import type { Workout } from "../workouts/workout";
 import { easeWithoutBuildUp } from "./build-up";
 import { easyDays, easyText, setDays } from "./fill-week";
 import { placeWorkouts } from "./place-workouts";
 import { planContext, type StoredDay } from "./plan-context";
 import { isEasyDay } from "./schedule";
+import { fillStrands } from "./specific-work";
 import { layWeeks, mostAfter, type PlanWeek } from "./weeks";
-
-/** Race pace grows toward the race, so the steps are counted back from the last one. */
-function racePaceSteps(
-  count: number,
-  { decide, program, toGoalPace }: ReturnType<typeof planContext>,
-) {
-  const list = decide.list("racePace", "specific");
-  const own = list?.value.map((line) => ({ text: toGoalPace(line), link: undefined })) ?? [];
-  // A short list from the journal follows the first built-in steps.
-  const all = list
-    ? [
-        ...program.racePace.slice(0, Math.max(0, count - own.length)),
-        ...own.map((step) => ({ ...step, own: true })),
-      ]
-    : program.racePace;
-  return Array.from({ length: count }, (_, i) => all[Math.max(0, all.length - count + i)]);
-}
 
 const kmOf = (days: StoredDay[]) => days.reduce((sum, { distanceM }) => sum + distanceM, 0) / 1000;
 /**
@@ -54,30 +37,23 @@ export function buildPlan(
   const context = planContext(settings, principles, kept);
   const weeks = layWeeks(context);
   const placed = placeWorkouts(weeks, context);
-  const isStep = ({ training }: Workout) => training === "racePace";
-  const total = placed.flat().filter(({ workout }) => isStep(workout)).length;
-  const steps = racePaceSteps(total, context);
-  let number = 0;
-  const byWeek = weeks.map((week, i) =>
+  const slots = weeks.map((week, i) =>
     [...(placed[i] ?? [])]
       .sort((a, b) => (a.day ?? 0) - (b.day ?? 0))
-      .map(({ workout, day }) => {
-        const localDate = day === undefined ? undefined : offset(week.startsOn, day);
-        if (!isStep(workout)) return { workout, day, localDate, phase: week.phase };
-        const step = steps[number++];
-        return {
-          day,
-          localDate,
-          phase: week.phase,
-          workout: { ...workout, ...step },
-          step: { number, total },
-        };
-      }),
+      .map(({ workout, day }) => ({
+        workout,
+        day,
+        phase: week.phase,
+        toRace: week.toRace,
+        localDate: offset(week.startsOn, day ?? 0),
+      })),
   );
-  // A race pace step without a day is not in the plan.
+  const sessions = fillStrands(slots.flat(), kept, context);
+  const byWeek = slots.map((week) => week.map((slot) => ({ ...slot, ...sessions.get(slot) })));
+  // The last race pace session can end the progression without a day of its own.
   const planned = byWeek
     .flat()
-    .flatMap((item) => (item.localDate ? [{ item, ...item, localDate: item.localDate }] : []));
+    .flatMap((item) => (item.day === undefined ? [] : [{ item, ...item }]));
   const keptTexts = kept.filter(({ kind }) => !isEasyDay(kind)).map(({ text }) => text);
   const eased = easeWithoutBuildUp(
     planned,

@@ -22,7 +22,7 @@ const sizeOf = (length: Length) =>
 const isSame = (a: Length, b: Length) => JSON.stringify(a) === JSON.stringify(b);
 
 /** The reps that make up most of a workout. 2×(6×500 m) is twelve times 500 m. */
-function mainWork(steps: WorkoutStep[]): MainWork | null {
+export function mainWork(steps: WorkoutStep[]): MainWork | null {
   const groups: MainWork[] = [];
   for (const { count, work } of steps.filter((step): step is Repeat => step.role === "repeat")) {
     const paceSPerKm = work.target?.paceSPerKm ?? null;

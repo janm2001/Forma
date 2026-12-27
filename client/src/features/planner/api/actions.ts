@@ -10,8 +10,10 @@ import {
   editTimesSchema,
   type PlanSettings,
   type Plans,
+  type PutOffGap,
   planSettingsSchema,
   plansSchema,
+  putOffGapSchema,
   type SwapDays,
   swapDaysSchema,
 } from "@forma/contracts";
@@ -65,6 +67,14 @@ export async function adjustPlan(plan: string, revision: number) {
 /** New race times from recent runs, or “Not now”. */
 export async function answerFitness(input: AnswerFitness) {
   return change("fitness", "POST", answerFitnessSchema, input);
+}
+/** “Not now” for work that is missing. */
+export async function putOffGap(input: PutOffGap) {
+  return change("gap", "POST", putOffGapSchema, input);
+}
+/** Opens a draft with the missing work. */
+export async function closeGap(plan: string, revision: number) {
+  return change(`${id.parse(plan)}/gap`, "POST", approvePlanSchema, { revision });
 }
 /** Opens a draft with an easier coming week. */
 export async function easeWeek(plan: string, revision: number) {

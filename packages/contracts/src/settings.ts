@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { gapAnswersSchema } from "./gaps";
 import { raceTimesSchema } from "./races";
 
 export const weeklyKmSchema = z.int().min(20).max(250);
@@ -22,6 +23,7 @@ export const trainingSettingsSchema = z
     timesS: raceTimesSchema,
     // When the athlete last used or declined suggested times.
     fitnessAnsweredOn: z.iso.date().optional(),
+    gapsAnsweredOn: gapAnswersSchema.optional(),
   })
   .refine(({ currentWeekKm, highestWeekKm }) => highestWeekKm >= currentWeekKm, highestBelowNow);
 export type TrainingSettings = z.infer<typeof trainingSettingsSchema>;
