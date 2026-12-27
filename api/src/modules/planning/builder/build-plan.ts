@@ -1,12 +1,14 @@
 import type { PlanSettings, Principle } from "@forma/contracts";
+import { monday, offset } from "../../../common/dates";
 import { distanceOf, nameWorkout, readWorkout } from "../paces/paces";
 import { varyWorkouts } from "../workouts/vary";
 import type { Workout } from "../workouts/workout";
+import { easeWithoutBuildUp } from "./build-up";
 import { easyDays, easyText, setDays } from "./fill-week";
 import { placeWorkouts } from "./place-workouts";
 import { planContext, type StoredDay } from "./plan-context";
 import { isEasyDay } from "./schedule";
-import { layWeeks } from "./weeks";
+import { layWeeks, mostAfter, type PlanWeek } from "./weeks";
 
 /** Race pace grows toward the race, so the steps are counted back from the last one. */
 function racePaceSteps(
@@ -23,6 +25,24 @@ function racePaceSteps(
       ]
     : program.racePace;
   return Array.from({ length: count }, (_, i) => all[Math.max(0, all.length - count + i)]);
+}
+
+const kmOf = (days: StoredDay[]) => days.reduce((sum, { distanceM }) => sum + distanceM, 0) / 1000;
+/**
+ * Fills each week with easy running. A week without cross-training, or with big workouts, would run
+ * more than its target allows after the weeks before, so the easy runs get shorter.
+ */
+function fillWeeks(weeks: PlanWeek[], set: StoredDay[], context: ReturnType<typeof planContext>) {
+  let highestKm = context.settings.currentWeekKm;
+  return weeks.flatMap((week) => {
+    const done = set.filter(({ localDate }) => monday(localDate) === week.startsOn);
+    let easy = easyDays(week, set, context);
+    const overKm = kmOf(done) + kmOf(easy) - mostAfter(highestKm);
+    if (overKm > 0 && week.toRace > 0)
+      easy = easyDays({ ...week, targetKm: week.targetKm - overKm }, set, context);
+    highestKm = Math.max(highestKm, kmOf(done) + kmOf(easy));
+    return easy;
+  });
 }
 
 /** Builds every day from the first day to the A race. Kept days stay as they are. */
@@ -42,10 +62,12 @@ export function buildPlan(
     [...(placed[i] ?? [])]
       .sort((a, b) => (a.day ?? 0) - (b.day ?? 0))
       .map(({ workout, day }) => {
-        if (!isStep(workout)) return { workout, day, phase: week.phase };
+        const localDate = day === undefined ? undefined : offset(week.startsOn, day);
+        if (!isStep(workout)) return { workout, day, localDate, phase: week.phase };
         const step = steps[number++];
         return {
           day,
+          localDate,
           phase: week.phase,
           workout: { ...workout, ...step },
           step: { number, total },
@@ -53,10 +75,16 @@ export function buildPlan(
       }),
   );
   // A race pace step without a day is not in the plan.
-  const planned = byWeek.flat().filter(({ day }) => day !== undefined);
+  const planned = byWeek
+    .flat()
+    .flatMap((item) => (item.localDate ? [{ item, ...item, localDate: item.localDate }] : []));
   const keptTexts = kept.filter(({ kind }) => !isEasyDay(kind)).map(({ text }) => text);
-  const varied = varyWorkouts(planned, keptTexts, context.paces);
-  const newWorkout = new Map(planned.map((item, i) => [item, varied[i] ?? item.workout]));
+  const eased = easeWithoutBuildUp(
+    planned,
+    kept.map(({ localDate, kind, text }) => ({ localDate, workout: { kind, text } })),
+  );
+  const varied = varyWorkouts(eased, keptTexts, context.paces);
+  const newWorkout = new Map(planned.map(({ item, workout }, i) => [item, varied[i] ?? workout]));
   const set = weeks.flatMap((week, i) =>
     setDays(
       week,
@@ -64,7 +92,7 @@ export function buildPlan(
       context,
     ),
   );
-  const days = [...set, ...weeks.flatMap((week) => easyDays(week, set, context))].sort(
+  const days = [...set, ...fillWeeks(weeks, set, context)].sort(
     (a, b) => a.localDate.localeCompare(b.localDate) || a.part - b.part,
   );
   return addShortHills(days, context);
@@ -82,8 +110,18 @@ function addShortHills(days: StoredDay[], { decide, paces }: ReturnType<typeof p
       days.some((day) => day.part === 2 && day.localDate === localDate);
     const [best] = days
       .flatMap((day, index) =>
-        day.phase === phase && /^Easy/.test(day.title) && !day.edited && !isDouble(day)
-          ? [{ day, index, score: 3 * quiet(days[index - 1]) + 2 * quiet(days[index + 1]) }]
+        day.phase === phase && /^(Easy|Long easy)/.test(day.title) && !day.edited
+          ? [
+              {
+                day,
+                index,
+                // Days with one short run come first.
+                score:
+                  3 * quiet(days[index - 1]) +
+                  2 * quiet(days[index + 1]) -
+                  (isDouble(day) || /^Long/.test(day.title) ? 10 : 0),
+              },
+            ]
           : [],
       )
       .sort((a, b) => b.score - a.score);

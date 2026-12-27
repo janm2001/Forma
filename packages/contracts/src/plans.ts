@@ -187,6 +187,26 @@ export const fitnessCheckSchema = z.object({
     .nullable(),
 });
 export type FitnessCheck = z.infer<typeof fitnessCheckSchema>;
+/** What a changed principle does to a new draft of the current plan. */
+export const principleEffectSchema = z.object({
+  // The A race of that plan.
+  race: plannedRaceSchema,
+  changes: z.array(
+    z.object({
+      localDate: z.iso.date(),
+      // False when only easy running changes.
+      isWorkout: z.boolean(),
+      // The athlete changed this day, so a new draft keeps it.
+      isEdited: z.boolean(),
+      before: z.string(),
+      after: z.string(),
+    }),
+  ),
+});
+export type PrincipleEffect = z.infer<typeof principleEffectSchema>;
+/** Null without a plan. */
+export const principleEffectAnswerSchema = z.object({ effect: principleEffectSchema.nullable() });
+export type PrincipleEffectAnswer = z.infer<typeof principleEffectAnswerSchema>;
 export const planSchema = z.object({
   id: z.uuid(),
   state: z.enum(["DRAFT", "APPROVED"]),

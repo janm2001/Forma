@@ -53,8 +53,9 @@ export const program10k: Program = {
     thresholdPlus("6x1km @threshold", "4x300m @5k 90s jog", mixed),
     thresholdPlus("4x1600m @threshold", "4x200m @1500m 90s jog", mixed),
   ],
+  // Speed at 105–110% next to endurance. Hills are in the earlier weeks of a long phase.
   supportive: [
-    [threshold(2000, 10), threshold(400, 8), racePaceStep],
+    [threshold(2000, 10), threshold(400, 10), racePaceStep],
     [
       {
         kind: "threshold",
@@ -65,27 +66,19 @@ export const program10k: Program = {
       threshold(1000, 9),
       speed("10x500m @110% 10k 2min jog"),
     ],
-    [longReps(3000, 15), threshold(400, 8), hills(20)],
-    [steady(14, "@90% 10k", davis10k), threshold(1000, 12), sets5k],
-    [threshold(3000, 12), threshold(1000, 10), hills(18)],
-    [steady(16, "@85% 10k", davis10k), threshold(2000, 10), speed("8x500m @110% 10k 2min jog")],
+    [longReps(3000, 15), threshold(400, 10), sets5k],
+    [steady(14, "@90% 10k", davis10k), threshold(1000, 12), hills(20)],
+    [threshold(3000, 12), threshold(1000, 10), speed("8x500m @110% 10k 2min jog")],
+    [steady(16, "@85% 10k", davis10k), threshold(2000, 10), hills(18)],
   ],
-  // Every week keeps a big endurance day next to race pace or speed.
+  // Race pace comes first, then threshold reps, then speed. Only one endurance day is continuous.
   specific: [
     [tuneUp("4x1200m")],
     [racePaceStep, longReps(2000, 8)],
-    [
-      speed("6x1km @105% goal 150s jog"),
-      {
-        kind: "steady",
-        training: "longFastRun",
-        text: "8x1km @95% goal 1km float @85% goal",
-        link: davis10k,
-      },
-    ],
-    [racePaceStep, longReps(3000, 12)],
+    [longReps(1000, 10), speed("6x1km @105% goal 150s jog")],
     [racePaceStep, steady(15, "@90% goal", davis10k)],
-    [speed("5x1km @105% goal 150s jog"), longReps(3000, 12)],
+    [racePaceStep, longReps(2000, 12)],
+    [longReps(3000, 12), speed("5x1km @105% goal 150s jog")],
   ],
   blocks: {
     supportive: block(

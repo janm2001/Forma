@@ -14,8 +14,8 @@ export function thresholdReps(reps: number, repM: number) {
 }
 /** Controlled threshold with a given rep length, close to a total distance. */
 export function threshold(repM: number, totalKm: number): Workout {
-  // More than 20 short reps add time on the track, not training.
-  const total = (repM <= 400 ? Math.min(totalKm, 8) : totalKm) * 1000;
+  // More than 25 short reps add time on the track, not training.
+  const total = (repM <= 400 ? Math.min(totalKm, 10) : totalKm) * 1000;
   const reps = Math.max(2, Math.floor(total / repM + 0.01));
   if (repM === 3000 && reps < 3) return threshold(2000, totalKm);
   return {

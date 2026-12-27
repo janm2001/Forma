@@ -21,7 +21,7 @@ export function SetupFoot({
             {pending
               ? "Building your plan…"
               : hasPlan
-                ? "You get a new draft. Past days and days you changed stay as they are."
+                ? "You get a new draft. Past days stay. Days you changed stay too, unless you pick another race distance."
                 : "You get a draft. Nothing counts until you approve it."}
           </p>
         )}

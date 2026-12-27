@@ -19,8 +19,10 @@ export const programHalf: Program = {
     "7x2km @goal 1km float @85% goal",
     "5x3km @goal 1km float @85% goal",
   ]),
+  generalSteady: [steady(18, "@85% half", davisHalf), steady(22, "@85% half", davisHalf)],
   // Adapted. The coaches read for this give no example for the half marathon.
   thresholdPlus: [thresholdPlus("8x1km @threshold", "6x400m @5k 90s jog")],
+  // Speed at 105–110% next to endurance at 90%. Hills are in the earlier weeks of a long phase.
   supportive: [
     [threshold(3000, 12), threshold(1000, 10), racePaceStep],
     [
@@ -33,25 +35,25 @@ export const programHalf: Program = {
       speed("8x800m @110% half 2min jog"),
       steady(24, "@90% half", davisHalf),
     ],
-    [threshold(3000, 15), threshold(400, 8), hills(20)],
     [
-      threshold(2000, 12),
+      threshold(3000, 15),
+      threshold(400, 10),
       speed(pyramid(3), davisHalf, "Fartlek 3×(4-3-2-1 min)"),
-      steady(22, "@88% half", davisHalf),
     ],
-    [threshold(3000, 15), threshold(1000, 12), hills(18)],
-    [threshold(2000, 12), speed("10x600m @110% half 90s jog"), steady(20, "@85% half", davisHalf)],
+    [threshold(2000, 12), hills(20), steady(22, "@88% half", davisHalf)],
+    [threshold(3000, 15), threshold(1000, 12), speed("10x600m @110% half 90s jog")],
+    [threshold(2000, 12), hills(18), steady(20, "@85% half", davisHalf)],
   ],
+  // Race pace comes first, then threshold reps, the long steady runs and one day of speed. The
+  // runs grow to the hardest one three weeks before the race.
   specific: [
     [tuneUp("4x1200m")],
-    [racePaceStep, threshold(1000, 9)],
-    [threshold(3000, 9), steady(16, "@90% goal", davisHalf)],
-    [
-      speed("5x2km @105% goal 3min jog", davisHalf),
-      { ...steady(20, "@95% goal", davisHalf), kind: "workout" },
-    ],
-    [racePaceStep, threshold(3000, 9)],
-    [speed("6x1km @105% goal 2min jog", davisHalf), threshold(3000, 12)],
+    [racePaceStep, threshold(1000, 8)],
+    [threshold(5000, 15), speed("3x3km @10k 3min jog", davisHalf)],
+    // It needs the recovery of a hard workout.
+    [{ ...steady(20, "@95% goal", davisHalf), kind: "workout" }, threshold(2000, 10)],
+    [racePaceStep, threshold(3000, 12)],
+    [steady(16, "@91% goal", davisHalf), threshold(1000, 10)],
   ],
   blocks: {
     supportive: block("3x3km @threshold 90s jog", "8x400m @110% half 90s jog"),

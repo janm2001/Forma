@@ -5,6 +5,8 @@ import {
   type Plan,
   type PlanSettings,
   type Plans,
+  type PrincipleEdit,
+  type PrincipleEffectAnswer,
   planSettingsSchema,
   type SwapDays,
   type TrainingSettings,
@@ -26,6 +28,7 @@ import { easierWeek } from "../analysis/completed";
 import { readFitness } from "../analysis/fitness";
 import type { FinishedRun } from "../analysis/intensity";
 import { presentPlan } from "../analysis/present-plan";
+import { planChanges } from "../analysis/principle-effect";
 import { recentKm } from "../analysis/recent-km";
 import { buildPlan } from "../builder/build-plan";
 import { easeWeek } from "../edits/ease-week";
@@ -33,10 +36,10 @@ import { editDay } from "../edits/edit-day";
 import { editTimes } from "../edits/edit-times";
 import { type EditablePlan, freeze, type PlanEdit } from "../edits/plan-edit";
 import { swapDays } from "../edits/swap-days";
-import { goalRace } from "../paces/paces";
+import { goalRace, pacesOf } from "../paces/paces";
 import { onlyDraft, type PlanRow, stale, toRow, toStored, withDays } from "../storage/plan-rows";
 import { fromPlan, keepTimes, settingsId, storeSettings } from "../storage/settings-row";
-import { PrinciplesService } from "./principles.service";
+import { checkComplete, PrinciplesService } from "./principles.service";
 
 const notArchived = { state: { not: "ARCHIVED" } } as const;
 
@@ -53,13 +56,19 @@ async function finishedSince(db: PrismaClient, from: string): Promise<FinishedRu
   return activities.map((row) => ({ activity: summarize(row), segments: segments(row) }));
 }
 
-/** What a new draft keeps: past days with their paces, and days the athlete changed. */
-function keptDays(base: PlanRow | undefined, today: string) {
+/**
+ * What a new draft keeps: past days with their paces, and days the athlete changed. Changes for
+ * another race distance do not fit the new race, so only past days stay then.
+ */
+function keptDays(base: PlanRow | undefined, settings: PlanSettings, today: string) {
   if (!base) return [];
   const before = planSettingsSchema.parse(base.settings);
+  const isSameRace = goalRace(before).race === goalRace(settings).race;
   const all = base.days.map(toStored);
   // A change to one run keeps the other run of that day too.
-  const changed = new Set(all.filter(({ edited }) => edited).map(({ localDate }) => localDate));
+  const changed = new Set(
+    all.filter(({ edited }) => edited && isSameRace).map(({ localDate }) => localDate),
+  );
   return all
     .filter(
       ({ kind, localDate }) => kind !== "race" && (changed.has(localDate) || localDate < today),
@@ -118,7 +127,7 @@ export class PlansService {
     });
   }
 
-  /** Builds a new draft. Past days and days the athlete changed stay from the current plan. */
+  /** Builds a new draft. Past days stay, and changed days too when the race distance is the same. */
   async build(settings: PlanSettings): Promise<Plans> {
     const today = todayInZagreb();
     if (goalRace(settings).localDate <= today)
@@ -130,7 +139,7 @@ export class PlansService {
     await this.database.run(async (db) => {
       const rows = await db.trainingPlan.findMany({ where: notArchived, include: withDays });
       const base = rows.find(({ state }) => state === "DRAFT") ?? rows[0];
-      const days = buildPlan(settings, principles, keptDays(base, today));
+      const days = buildPlan(settings, principles, keptDays(base, settings, today));
       try {
         await db.$transaction(async (tx) => {
           await tx.trainingPlan.deleteMany({ where: { state: "DRAFT" } });
@@ -145,6 +154,44 @@ export class PlansService {
       }
     });
     return this.current();
+  }
+
+  /** Compares a new draft with the saved principles to one with this edit. It saves nothing. */
+  async principleEffect(key: string, edit: PrincipleEdit): Promise<PrincipleEffectAnswer> {
+    checkComplete(edit);
+    const saved = await this.principles.list();
+    const row = await this.database.run((db) =>
+      // A draft comes before the approved plan, as in a new build.
+      db.trainingPlan.findFirst({
+        where: notArchived,
+        include: withDays,
+        orderBy: { state: "asc" },
+      }),
+    );
+    if (!row) return { effect: null };
+    const settings = planSettingsSchema.parse(row.settings);
+    const today = todayInZagreb();
+    const kept = keptDays(row, settings, today);
+    // Days the athlete changed would hide what the principle does, so only past days stay.
+    const past = kept.filter(({ localDate }) => localDate < today);
+    const editedDates = new Set(
+      kept.flatMap(({ localDate }) => (localDate < today ? [] : [localDate])),
+    );
+    const isSaved = saved.some((principle) => principle.key === key);
+    const edited = isSaved
+      ? saved.map((principle) => (principle.key === key ? { ...principle, ...edit } : principle))
+      : [...saved, { ...edit, key }];
+    return {
+      effect: {
+        race: goalRace(settings).race,
+        changes: planChanges(
+          buildPlan(settings, saved, past),
+          buildPlan(settings, edited, past),
+          pacesOf(settings),
+          editedDates,
+        ),
+      },
+    };
   }
 
   async editDay(id: string, input: EditDay): Promise<Plans> {

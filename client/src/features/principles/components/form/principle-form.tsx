@@ -5,6 +5,7 @@ import { state } from "../../utils/labels";
 import styles from "../principles.module.css";
 import { RuleEditor } from "../rule/rule-editor";
 import { Disagreements } from "./disagreements";
+import { PlanEffect } from "./plan-effect";
 import { RacesField } from "./races-field";
 import { SaveActions } from "./save-actions";
 import { SaveStatus } from "./save-status";
@@ -58,6 +59,7 @@ export function PrincipleForm({
       <RacesField control={form.control} />
       <RuleEditor control={form.control} />
       <Disagreements entry={entry} />
+      <PlanEffect entry={entry} form={form} />
       <SourceFields form={form} />
       <div className={styles.foot}>
         <SaveStatus
