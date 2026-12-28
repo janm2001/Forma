@@ -7,6 +7,10 @@ import {
   type EditTimes,
   editDaySchema,
   editTimesSchema,
+  type MarkSick,
+  type MissDay,
+  markSickSchema,
+  missDaySchema,
   type PlanSettings,
   type PutOffGap,
   planSettingsSchema,
@@ -63,6 +67,39 @@ export class PlansController {
   @HttpCode(200)
   putOffGap(@Body(new ZodPipe(putOffGapSchema)) answer: PutOffGap) {
     return this.plans.putOffGap(answer);
+  }
+
+  /** Puts the question about missed workouts off. */
+  @Post("missed")
+  @Action("edit")
+  @HttpCode(200)
+  putOffMissed() {
+    return this.plans.putOffMissed();
+  }
+
+  /** Repeats missed workouts in a draft. */
+  @Post(":id/missed")
+  @Action("edit")
+  @HttpCode(200)
+  repeatMissed(
+    @Param("id", ParseUUIDPipe) id: string,
+    @Body(new ZodPipe(approvePlanSchema)) { revision }: ApprovePlan,
+  ) {
+    return this.plans.repeatMissed(id, revision);
+  }
+
+  @Post(":id/miss")
+  @Action("edit")
+  @HttpCode(200)
+  miss(@Param("id", ParseUUIDPipe) id: string, @Body(new ZodPipe(missDaySchema)) day: MissDay) {
+    return this.plans.miss(id, day);
+  }
+
+  @Post(":id/sick")
+  @Action("edit")
+  @HttpCode(200)
+  sick(@Param("id", ParseUUIDPipe) id: string, @Body(new ZodPipe(markSickSchema)) days: MarkSick) {
+    return this.plans.sick(id, days);
   }
 
   /** Opens a draft with the missing work. */

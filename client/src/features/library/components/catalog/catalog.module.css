@@ -11,10 +11,6 @@
   gap: 8px;
   min-height: 44px;
 }
-.intro {
-  margin: 0 0 12px;
-  color: var(--muted);
-}
 .catalog .group th {
   padding: 26px 14px 10px;
   text-align: left;

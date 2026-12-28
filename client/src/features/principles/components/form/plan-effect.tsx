@@ -12,9 +12,7 @@ export function PlanEffect({ entry, form }: { entry: JournalEntry; form: Princip
   function describe() {
     if (error) return error.message;
     if (effect === undefined) return "Comparing plans…";
-    return effect
-      ? describeEffect(effect, step, races)
-      : "Create a plan to see what this principle changes.";
+    return effect ? describeEffect(effect, step, races) : "No plan yet.";
   }
   return (
     <section className={styles.effect} aria-label="What this changes" aria-busy={pending}>

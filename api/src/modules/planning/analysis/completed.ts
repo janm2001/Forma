@@ -9,7 +9,9 @@ import type {
 import { daysBetween, monday, offset } from "../../../common/dates";
 import { metresOf, type StoredDay } from "../builder/plan-context";
 import { counts } from "../builder/schedule";
+import { easierNote, isEased } from "../edits/notes";
 import { goalRace, pacesOf, readWorkout } from "../paces/paces";
+import { isSickOn } from "./sickness";
 
 type Repeat = Extract<WorkoutStep, { role: "repeat" }>;
 interface MainWork {
@@ -97,6 +99,10 @@ export function dayResults(
     const [day] = parts;
     const runs = runsOn(date);
     const plannedM = metres(parts);
+    if (day && !runs.length && isSickOn(settings, date)) {
+      put(date, { status: "sick" });
+      continue;
+    }
     if (!day || day.kind === "rest" || day.kind === "cross") continue;
     if (day.kind === "race") {
       const race = settings.races.find(({ localDate }) => localDate === date);
@@ -182,11 +188,19 @@ export function dayResults(
       });
     else put(day.localDate, { status: "missed", activityId: run?.id ?? null });
   }
-  return dates.flatMap((date) => results.get(date) ?? []);
+  return dates.flatMap((date) => {
+    const result = results.get(date);
+    if (!result) return [];
+    const isSick = result.status === "missed" && isSickOn(settings, date);
+    return [isSick ? { ...result, status: "sick" as const } : result];
+  });
 }
 
-const easierNote = "Easier week.";
-const isEased = ({ why }: Pick<StoredDay, "why">) => why.startsWith(easierNote);
+/** More than half of the reps counts as done, so the progression goes on. */
+export const isLost = ({ status, reps }: DayResult) =>
+  status === "missed" ||
+  status === "sick" ||
+  (status === "short" && !!reps && reps.completed * 2 <= reps.planned);
 
 /** Suggests an easier coming week after a hard or broken one. It never suggests more. */
 export function easierWeek(
@@ -209,13 +223,14 @@ export function easierWeek(
 
   const from = offset(end, -7);
   const inWindow = ({ localDate }: { localDate: string }) => localDate >= from && localDate < end;
-  const planned = days.filter(inWindow);
+  // Days off with an illness say nothing about the training.
+  const planned = days.filter((day) => inWindow(day) && !isSickOn(settings, day.localDate));
   if (new Set(planned.map(({ localDate }) => localDate)).size < 5) return null;
   const workoutDates = new Set(planned.filter(isWorkout).map(({ localDate }) => localDate));
   const workouts = results.filter(
     ({ localDate }) => inWindow({ localDate }) && workoutDates.has(localDate),
   );
-  const broken = workouts.filter(({ status }) => status === "missed" || status === "short");
+  const broken = workouts.filter(isLost);
   const slow = workouts.filter(
     ({ paceSPerKm, plannedPaceSPerKm }) =>
       paceSPerKm && plannedPaceSPerKm && paceSPerKm > plannedPaceSPerKm * 1.03,

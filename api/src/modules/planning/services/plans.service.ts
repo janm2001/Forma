@@ -1,8 +1,11 @@
+import { isDeepStrictEqual } from "node:util";
 import {
   type AnswerFitness,
   type EditDay,
   type EditTimes,
   type Gap,
+  type MarkSick,
+  type MissDay,
   type Plan,
   type PlanSettings,
   type Plans,
@@ -22,7 +25,7 @@ import {
   NotFoundException,
 } from "@nestjs/common";
 import { z } from "zod";
-import { dateInZagreb, offset, todayInZagreb } from "../../../common/dates";
+import { dateInZagreb, monday, offset, todayInZagreb } from "../../../common/dates";
 import type { PrismaClient } from "../../../generated/prisma/client";
 import { include, segments, summarize } from "../../activities/runs/summary";
 import { Database } from "../../database/database";
@@ -33,11 +36,15 @@ import type { FinishedRun } from "../analysis/intensity";
 import { presentPlan } from "../analysis/present-plan";
 import { planChanges } from "../analysis/principle-effect";
 import { recentKm } from "../analysis/recent-km";
+import { isSickOn, sickWithGoal } from "../analysis/sickness";
 import { buildPlan } from "../builder/build-plan";
 import { easeWeek } from "../edits/ease-week";
 import { editDay } from "../edits/edit-day";
 import { editTimes } from "../edits/edit-times";
+import { findMissed, missWorkout } from "../edits/miss-workout";
+import { isReturning } from "../edits/notes";
 import { type EditablePlan, freeze, type PlanEdit } from "../edits/plan-edit";
+import { markSick } from "../edits/sick-days";
 import { swapDays } from "../edits/swap-days";
 import { goalRace, pacesOf } from "../paces/paces";
 import { onlyDraft, type PlanRow, stale, toRow, toStored, withDays } from "../storage/plan-rows";
@@ -47,10 +54,15 @@ import { checkComplete, PrinciplesService } from "./principles.service";
 const notArchived = { state: { not: "ARCHIVED" } } as const;
 
 /** The saved race times and answers. The first settings had none. */
-const { timesS, fitnessAnsweredOn, gapsAnsweredOn } = trainingSettingsSchema.shape;
+const { timesS, fitnessAnsweredOn, gapsAnsweredOn, missedAnsweredOn } =
+  trainingSettingsSchema.shape;
 const savedSchema = z
-  .object({ timesS: timesS.optional(), fitnessAnsweredOn, gapsAnsweredOn })
+  .object({ timesS: timesS.optional(), fitnessAnsweredOn, gapsAnsweredOn, missedAnsweredOn })
   .catch({});
+
+const datesOf = (days: { localDate: string }[]) => [
+  ...new Set(days.map(({ localDate }) => localDate)),
+];
 
 async function finishedSince(db: PrismaClient, from: string): Promise<FinishedRun[]> {
   const activities = await db.importedActivity.findMany({
@@ -74,9 +86,18 @@ function keptDays(base: PlanRow | undefined, settings: PlanSettings, today: stri
   const changed = new Set(
     all.filter(({ edited }) => edited && isSameRace).map(({ localDate }) => localDate),
   );
+  // The way back after an illness stays as it is.
+  const returning = new Set(
+    all.filter((day) => isSameRace && isReturning(day)).map(({ localDate }) => monday(localDate)),
+  );
   return all
     .filter(
-      ({ kind, localDate }) => kind !== "race" && (changed.has(localDate) || localDate < today),
+      ({ kind, localDate }) =>
+        kind !== "race" &&
+        (localDate < today ||
+          isSickOn(before, localDate) ||
+          changed.has(localDate) ||
+          returning.has(monday(localDate))),
     )
     .map((day) => (day.localDate < today ? freeze(day, before) : day));
 }
@@ -153,6 +174,16 @@ export class PlansService {
           approved && !draft
             ? easierWeek(stored, approved.settings, approved.results, runs, localDate, until)
             : null,
+        missed:
+          approved && !draft
+            ? (findMissed(
+                { settings: approved.settings, days: stored },
+                approved.results,
+                principles,
+                localDate,
+                values.missedAnsweredOn,
+              )?.missed ?? null)
+            : null,
         fitness:
           timesS && Object.keys(timesS).length
             ? readFitness(runs, timesS, localDate, values.fitnessAnsweredOn)
@@ -164,9 +195,9 @@ export class PlansService {
   }
 
   /** Builds a new draft. Past days stay, and changed days too when the race distance is the same. */
-  async build(settings: PlanSettings): Promise<Plans> {
+  async build(input: PlanSettings): Promise<Plans> {
     const today = todayInZagreb();
-    if (goalRace(settings).localDate <= today)
+    if (goalRace(input).localDate <= today)
       throw new BadRequestException({
         code: "pastRace",
         message: "The A race must be in the future.",
@@ -175,6 +206,11 @@ export class PlansService {
     await this.database.run(async (db) => {
       const rows = await db.trainingPlan.findMany({ where: notArchived, include: withDays });
       const base = rows.find(({ state }) => state === "DRAFT") ?? rows[0];
+      // The form doesn't ask about sick days.
+      const sick = base
+        ? sickWithGoal(planSettingsSchema.parse(base.settings), input.goalTimeS)
+        : input.sick;
+      const settings = { ...input, sick };
       const days = buildPlan(settings, principles, keptDays(base, settings, today));
       try {
         await db.$transaction(async (tx) => {
@@ -287,6 +323,56 @@ export class PlansService {
     return this.editDay(draft.id, { ...change.edit, revision: draft.revision });
   }
 
+  /** A workout that can't happen or didn't happen. */
+  async miss(id: string, { revision, localDate }: MissDay): Promise<Plans> {
+    const principles = await this.principles.list();
+    return this.changeInDraft(id, revision, (plan) => missWorkout(plan, localDate, principles));
+  }
+
+  /** Repeats the steps of every missed workout that Forma found. */
+  async repeatMissed(id: string, revision: number): Promise<Plans> {
+    const principles = await this.principles.list();
+    const { approved, localDate, missed } = await this.current();
+    if (!approved || !missed) throw stale();
+    return this.changeInDraft(id, revision, (plan) => {
+      const found = findMissed(plan, approved.results, principles, localDate);
+      if (!found) throw stale();
+      return { days: found.days, dates: datesOf(plan.days) };
+    });
+  }
+
+  async putOffMissed(): Promise<Plans> {
+    const { draft, approved, localDate } = await this.current();
+    await this.remember(approved ?? draft, () => ({ missedAnsweredOn: localDate }));
+    return this.current();
+  }
+
+  async sick(id: string, { revision, from, to }: MarkSick): Promise<Plans> {
+    const principles = await this.principles.list();
+    const { draft, approved } = await this.current();
+    const results = [draft, approved].find((plan) => plan?.id === id)?.results ?? [];
+    return this.changeInDraft(id, revision, (plan) =>
+      markSick(plan, { from, to }, results, principles),
+    );
+  }
+
+  /** Changes a draft, or a new copy of the approved plan. A change that fails leaves no copy. */
+  private async changeInDraft(
+    id: string,
+    revision: number,
+    edit: (plan: EditablePlan) => PlanEdit,
+  ): Promise<Plans> {
+    const row = await this.database.run((db) =>
+      db.trainingPlan.findFirst({ where: { id, revision, ...notArchived }, include: withDays }),
+    );
+    if (!row) throw stale();
+    if (row.state === "DRAFT") return this.change(id, revision, edit);
+    edit({ settings: planSettingsSchema.parse(row.settings), days: row.days.map(toStored) });
+    const { draft } = await this.adjust(id, revision);
+    if (!draft) throw stale();
+    return this.change(draft.id, draft.revision, edit);
+  }
+
   /** Saves an answer next to the settings. */
   private async remember(
     plan: Plan | null,
@@ -382,8 +468,9 @@ export class PlansService {
           message: "This plan is approved. Choose Adjust plan to change it.",
         });
       if (row?.revision !== revision) throw stale();
+      const before = planSettingsSchema.parse(row.settings);
       const { settings, days, dates } = edit({
-        settings: planSettingsSchema.parse(row.settings),
+        settings: before,
         days: row.days.map(toStored),
       });
       await db.$transaction(async (tx) => {
@@ -392,8 +479,8 @@ export class PlansService {
           data: { revision: { increment: 1 }, ...(settings && { settings }) },
         });
         if (!count) throw stale();
-        // Only new race times change the settings of a plan.
-        if (settings) await keepTimes(tx, settings);
+        if (settings && !isDeepStrictEqual(settings.timesS, before.timesS))
+          await keepTimes(tx, settings);
         await tx.planDay.deleteMany({
           where: { planId: id, localDate: { in: dates.map((date) => new Date(date)) } },
         });

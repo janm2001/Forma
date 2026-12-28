@@ -43,6 +43,10 @@
   margin-top: 8px;
   font-size: 14px;
 }
+.prediction strong {
+  margin-right: 8px;
+  font-size: 20px;
+}
 .weeks {
   margin-top: 12px;
 }

@@ -65,18 +65,11 @@ export const recoveryLabels: Record<keyof RecoveryDays, string> = {
   block: "After a special block",
   race: "After a race",
 };
-export const subjectHints: Partial<Record<Subject, string>> = {
-  specialBlock: "A plan has at most one. “Include” chooses the phase for it.",
-  workoutsPerWeek: "The fewest and the most in a normal week. A race counts as one.",
-  recovery: "The fewest easy days after each one, in every phase.",
-  mileage:
-    "Percent of your highest weekly mileage, from the first to the last week of the phase. Race week is the week of your A race. Without a number it has 65%.",
-  easyDays: "The fewest easy days between two workouts.",
-  easyRun:
-    "Minutes for one easy run. A long run can be longer. Other kilometres become a second run.",
-  phaseWeeks: "Weeks in each phase.",
-  workouts:
-    "One workout per line, from the first to the last. Examples: 5x2km @10k pace 3min jog, 7x1km @95% 10k pace 1km float @80% 10k pace",
+/** What the numbers of a rule count, when the field doesn't say it. */
+export const subjectUnits: Partial<Record<Subject, string>> = {
+  mileage: "% of your highest week",
+  easyRun: "Minutes",
+  phaseWeeks: "Weeks",
 };
 
 /** Whether plans follow a principle. Empty before the first save. */

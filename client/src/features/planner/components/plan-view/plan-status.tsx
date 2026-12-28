@@ -1,19 +1,22 @@
 import type { Plan, Plans } from "@forma/contracts";
 import Link from "next/link";
+import { useState } from "react";
+import { formatTime } from "@/shared/utils/race-time";
 import { usePlanChange } from "../../api/queries";
 import shared from "../planner.module.css";
 import { ApprovedActions } from "./approved-actions";
 import { DraftActions } from "./draft-actions";
 import styles from "./plan-view.module.css";
+import { SickForm } from "./sick-form";
 
-function describe(plan: Plan, { approved, draft }: Plans) {
-  if (plan.state === "DRAFT")
-    return approved
-      ? "This is a draft. Your approved plan stays active until you approve this one."
-      : "This is a draft. Change what you don’t like, then approve it.";
-  return draft
-    ? "This is your approved plan. It stays active until you approve the draft."
-    : "This plan is approved and final. Adjust it to change days, kilometres or races.";
+function describe({ state, settings: { sick, goalTimeS } }: Plan, { draft }: Plans) {
+  if (state === "DRAFT") {
+    const before = sick.find(({ goalBeforeS }) => goalBeforeS)?.goalBeforeS;
+    return before
+      ? `Draft. Goal ${formatTime(goalTimeS)} instead of ${formatTime(before)}.`
+      : "Draft";
+  }
+  return draft ? "Approved plan. A draft is open." : "Approved plan";
 }
 
 /** Says whether the plan counts already, and offers what can happen next. */
@@ -31,7 +34,12 @@ export function PlanStatus({
   onSetup: () => void;
 }) {
   const change = usePlanChange();
+  const [isSick, setIsSick] = useState(false);
   const isDraft = plan.state === "DRAFT";
+  const today = plans.localDate;
+  const isOver = plan.settings.races.every(({ localDate }) => localDate < today);
+  // One draft at a time, and a plan that is over has no days left.
+  const canBeSick = !isOver && (isDraft || !plans.draft);
   return (
     <div className={styles.strip}>
       <p role="status">
@@ -47,6 +55,17 @@ export function PlanStatus({
       >
         Export PDF
       </Link>
+      {canBeSick && (
+        <button
+          type="button"
+          className={shared.quiet}
+          aria-expanded={isSick}
+          disabled={dirty}
+          onClick={() => setIsSick(!isSick)}
+        >
+          I’m sick
+        </button>
+      )}
       {isDraft ? (
         <DraftActions
           plan={plan}
@@ -58,12 +77,15 @@ export function PlanStatus({
       ) : (
         <ApprovedActions
           plan={plan}
-          today={plans.localDate}
+          isOver={isOver}
           hasDraft={!!plans.draft}
           date={date}
           change={change}
           onSetup={onSetup}
         />
+      )}
+      {isSick && canBeSick && (
+        <SickForm plan={plan} today={today} onClose={() => setIsSick(false)} />
       )}
     </div>
   );

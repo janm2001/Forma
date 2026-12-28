@@ -35,18 +35,19 @@ export function WorkoutDetail({ workout }: { workout: CatalogWorkout }) {
           )}
         </dd>
       </div>
-      <div>
-        <dt>Source</dt>
-        <dd>
-          {note}
-          {sources.length === 0 && !note && "A standard workout of the planner."}
-          {sources.map(({ name, href }) => (
-            <Link key={href} href={href} target={href.startsWith("/") ? undefined : "_blank"}>
-              {name} ↗
-            </Link>
-          ))}
-        </dd>
-      </div>
+      {(note || sources.length > 0) && (
+        <div>
+          <dt>Source</dt>
+          <dd>
+            {note}
+            {sources.map(({ name, href }) => (
+              <Link key={href} href={href} target={href.startsWith("/") ? undefined : "_blank"}>
+                {name} ↗
+              </Link>
+            ))}
+          </dd>
+        </div>
+      )}
     </dl>
   );
 }

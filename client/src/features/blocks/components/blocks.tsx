@@ -27,7 +27,7 @@ export function Blocks({ item }: { item?: string }) {
           onRetry={refetch}
         />
       ) : block ? (
-        <BlockDetail key={block.id} block={block} />
+        <BlockDetail key={block.id} block={block} test={data.shapeTest} />
       ) : (
         <BlockList data={data} />
       )}

@@ -14,17 +14,7 @@ export function SetupFoot({
   return (
     <div className={styles.foot}>
       <div role="status">
-        {error ? (
-          <p className={styles.warning}>{error}</p>
-        ) : (
-          <p>
-            {pending
-              ? "Building your plan…"
-              : hasPlan
-                ? "You get a new draft. Past days stay. Days you changed stay too, unless you pick another race distance."
-                : "You get a draft. Nothing counts until you approve it."}
-          </p>
-        )}
+        {error ? <p className={styles.warning}>{error}</p> : pending && <p>Building your plan…</p>}
       </div>
       <button type="submit" disabled={pending}>
         Build plan ↗

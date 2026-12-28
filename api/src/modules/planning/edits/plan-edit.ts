@@ -2,13 +2,21 @@ import type { PlanSettings } from "@forma/contracts";
 import { ConflictException } from "@nestjs/common";
 import { todayInZagreb } from "../../../common/dates";
 import type { StoredDay } from "../builder/plan-context";
-import { pacesOf, resolveText } from "../paces/paces";
+import {
+  distanceOf,
+  nameWorkout,
+  type Paces,
+  pacesOf,
+  readWorkout,
+  resolveText,
+} from "../paces/paces";
+import { resizedTitle } from "./resized-title";
 
 export interface EditablePlan {
   settings: PlanSettings;
   days: StoredDay[];
 }
-/** The new days of the given dates. Only new race times change the settings too. */
+/** The new days of the given dates. New race times and sick days change the settings too. */
 export interface PlanEdit {
   days: StoredDay[];
   dates: string[];
@@ -32,3 +40,33 @@ export const freeze = (day: StoredDay, settings: PlanSettings): StoredDay => ({
   ...day,
   text: resolveText(day.text, pacesOf(settings)),
 });
+
+/** A day without running. */
+export const freeDay = (day: StoredDay, why: string, title = "Rest"): StoredDay => ({
+  ...day,
+  part: 1,
+  kind: "rest",
+  title,
+  text: "",
+  distanceM: 0,
+  why,
+  link: null,
+  principleKeys: [],
+  edited: true,
+});
+const leastEasyKm = 3;
+/** Changes the kilometres of an easy run. Its strides stay. */
+export function withKm(day: StoredDay, km: number, paces: Paces): StoredDay {
+  const text = day.text.replace(/\d+(\.\d+)?(?=\s*km\s+easy)/i, `${Math.max(leastEasyKm, km)}`);
+  if (text === day.text) return day;
+  const steps = readWorkout(text, paces)?.definition.steps ?? [];
+  const title = resizedTitle(day, nameWorkout(text, steps), paces);
+  return { ...day, text, title, distanceM: distanceOf(steps, paces), edited: true };
+}
+/** Turns any day into one easy run. */
+export function easyDay(day: StoredDay, km: number, why: string, paces: Paces): StoredDay {
+  const text = `${Math.max(leastEasyKm, km)}km easy`;
+  const steps = readWorkout(text, paces)?.definition.steps ?? [];
+  const easy = { kind: "easy", title: nameWorkout(text, steps), text, why } as const;
+  return { ...freeDay(day, why), ...easy, distanceM: distanceOf(steps, paces) };
+}

@@ -6,14 +6,14 @@ import { showPlanner } from "../../utils/address";
 /** An approved plan is final. A copy of it can be changed as a draft. */
 export function ApprovedActions({
   plan,
-  today,
+  isOver,
   hasDraft,
   date,
   change: { pending, run },
   onSetup,
 }: {
   plan: Plan;
-  today: string;
+  isOver: boolean;
   hasDraft: boolean;
   date: string;
   change: PlanChange;
@@ -25,7 +25,7 @@ export function ApprovedActions({
         Back to the draft
       </button>
     );
-  if (plan.settings.races.every(({ localDate }) => localDate < today))
+  if (isOver)
     return (
       <button type="button" onClick={onSetup}>
         Build the next plan ↗

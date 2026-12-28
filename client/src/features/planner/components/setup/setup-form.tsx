@@ -51,9 +51,6 @@ export function SetupForm({
         <OtherRaces />
         <fieldset>
           <legend>Times you can run now</legend>
-          <p>
-            One time is enough. Forma fills in the others and sets your training paces from them.
-          </p>
           <div className={shared.fields}>
             <TimesFields />
           </div>

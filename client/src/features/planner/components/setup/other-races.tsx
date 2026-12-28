@@ -21,15 +21,6 @@ export function OtherRaces() {
   return (
     <fieldset>
       <legend>B and C races</legend>
-      <p>
-        Any distance or time counts, from 400 m to a one hour race. A B race gets two easy days
-        before it and an easier week. A C race gets one easy day.
-      </p>
-      <datalist id="race-lengths">
-        {lengths.map((length) => (
-          <option key={length} value={length} />
-        ))}
-      </datalist>
       {fields.map(({ id }, index) => (
         <RaceRow key={id} index={index} onRemove={() => remove(index)} />
       ))}
@@ -43,6 +34,11 @@ export function OtherRaces() {
           + Add race
         </button>
       )}
+      <datalist id="race-lengths">
+        {lengths.map((length) => (
+          <option key={length} value={length} />
+        ))}
+      </datalist>
     </fieldset>
   );
 }

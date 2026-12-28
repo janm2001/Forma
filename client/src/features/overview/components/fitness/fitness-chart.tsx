@@ -19,7 +19,6 @@ export function FitnessChart({ days }: { days: FitnessDay[] }) {
   const hasOwnLoad = days.some(
     ({ fitnessLoad, load }) => fitnessLoad !== null && fitnessLoad !== load,
   );
-  const hasGaps = days.some((day) => fitnessSeries.some(({ key }) => day[key] === null));
   const tooltip = (date: unknown) => (
     <FitnessTooltip
       day={days.find((day) => day.date === date)}
@@ -39,15 +38,8 @@ export function FitnessChart({ days }: { days: FitnessDay[] }) {
         {!showLoad && !showForm && <p>Select a metric to show it on the chart.</p>}
       </div>
       <p className={styles.note}>
-        {shortDate(first.date)} – {shortDate(latest.date)} · Tap or use the arrow keys to inspect a
-        day.
+        {shortDate(first.date)} – {shortDate(latest.date)}
       </p>
-      {hasOwnLoad && (
-        <p className={styles.note}>
-          Bars show fatigue load (ATL). The tooltip also shows fitness load (CTL).
-        </p>
-      )}
-      {hasGaps && <p className={styles.note}>Gaps indicate missing Intervals.icu values.</p>}
     </>
   );
 }

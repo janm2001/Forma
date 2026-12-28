@@ -8,6 +8,10 @@ import {
   type EditTimes,
   editDaySchema,
   editTimesSchema,
+  type MarkSick,
+  type MissDay,
+  markSickSchema,
+  missDaySchema,
   type PlanSettings,
   type Plans,
   type PutOffGap,
@@ -75,6 +79,21 @@ export async function putOffGap(input: PutOffGap) {
 /** Opens a draft with the missing work. */
 export async function closeGap(plan: string, revision: number) {
   return change(`${id.parse(plan)}/gap`, "POST", approvePlanSchema, { revision });
+}
+/** “Not now” for missed workouts. */
+export async function putOffMissed() {
+  return change("missed", "POST");
+}
+/** Opens a draft that repeats the missed workouts. */
+export async function repeatMissed(plan: string, revision: number) {
+  return change(`${id.parse(plan)}/missed`, "POST", approvePlanSchema, { revision });
+}
+/** A workout the athlete can't do or missed. */
+export async function missDay(plan: string, input: MissDay) {
+  return change(`${id.parse(plan)}/miss`, "POST", missDaySchema, input);
+}
+export async function markSick(plan: string, input: MarkSick) {
+  return change(`${id.parse(plan)}/sick`, "POST", markSickSchema, input);
 }
 /** Opens a draft with an easier coming week. */
 export async function easeWeek(plan: string, revision: number) {

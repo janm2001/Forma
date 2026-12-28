@@ -40,6 +40,8 @@ export const planFormSchema = z
       timesS: times,
       ...weeks,
       startsOn,
+      // The API keeps the sick days of the current plan.
+      sick: [],
     }),
   );
 export type PlanFormValues = z.input<typeof planFormSchema>;

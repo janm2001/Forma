@@ -11,7 +11,6 @@ export function IntervalsConnection({ health }: { health: Health | null }) {
   return (
     <Connection
       name="Intervals.icu"
-      purpose="Gets the workouts you send. Reads your activities, notes and fitness."
       state={problem ? "problem" : today.data ? "ok" : "unknown"}
       status={
         today.isFetching

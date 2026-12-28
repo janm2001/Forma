@@ -13,7 +13,6 @@ export function Connections({ health }: { health: Health | null }) {
       <GarminConnection health={health} />
       <Connection
         name="Forma API"
-        purpose="Runs on this computer and keeps your keys."
         state={health ? "ok" : "problem"}
         status={health ? "Running" : "Not running"}
         help={

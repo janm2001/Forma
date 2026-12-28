@@ -4,7 +4,7 @@ import { afterRace, metresOf } from "../builder/plan-context";
 import type { Ruled } from "../principles/decisions";
 import { type Counted, phaseNames, phases, samePresence } from "../principles/rules";
 import { trainingOf } from "./read-training";
-import { isFull, type ReviewedPlan } from "./reviewed-plan";
+import { hasDaysOff, isFull, type ReviewedPlan } from "./reviewed-plan";
 import { plural, quoted, trainingNames } from "./wording";
 
 type RuledBy<A extends Ruled["rule"]["affects"]> = Extract<Ruled["rule"], { affects: A }>;
@@ -52,6 +52,7 @@ function checkPresence(plan: ReviewedPlan, training: Training, value: Counted, p
     ([start, week]) =>
       week[0]?.phase === phase &&
       isFull(week) &&
+      !hasDaysOff(week, settings) &&
       !isAfterRace(start) &&
       !week.some(({ kind }) => kind === "race"),
   );

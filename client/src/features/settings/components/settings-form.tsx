@@ -51,18 +51,16 @@ export function SettingsForm({ initial }: { initial: Settings }) {
       <form className={styles.settings} aria-label="Settings" onSubmit={save}>
         <fieldset>
           <legend>Your training week</legend>
-          <p>
-            {recent
-              ? `Your imported runs show ${recent.averageWeekKm} km a week in the last 4 weeks and ${recent.highestWeekKm} km in your highest week of the last 12.`
-              : "Import your runs in Workouts to see how much you run now."}
-          </p>
+          {recent && (
+            <p>
+              Your imported runs show {recent.averageWeekKm} km a week in the last 4 weeks and{" "}
+              {recent.highestWeekKm} km in your highest week of the last 12.
+            </p>
+          )}
           <WeekFields />
         </fieldset>
         <fieldset>
           <legend>Times you can run now</legend>
-          <p>
-            One time is enough. Your training paces come from these, and Forma fills in the rest.
-          </p>
           <div className={styles.fields}>
             <TimesFields />
           </div>

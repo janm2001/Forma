@@ -16,16 +16,12 @@ export function Weeks({ weeks: all, runsFrom }: { weeks: BlockWeek[]; runsFrom: 
   return (
     <>
       <h2>Weeks and workouts</h2>
-      <p>
-        Rate the workouts you remember. Open one to add a note.
-        {untyped > 0 && (
-          <>
-            {" "}
-            {plural(untyped, "workout")} without a type {untyped === 1 ? "is" : "are"} not counted.{" "}
-            <Link href="/workouts?tab=review">Choose types ↗</Link>
-          </>
-        )}
-      </p>
+      {untyped > 0 && (
+        <p>
+          {plural(untyped, "workout")} without a type.{" "}
+          <Link href="/workouts?tab=review">Choose types ↗</Link>
+        </p>
+      )}
       <table className={`${shared.table} ${styles.weeks}`}>
         <thead>
           <tr>

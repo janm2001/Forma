@@ -58,10 +58,6 @@
 .field [aria-invalid="true"] {
   border-color: var(--accent);
 }
-.note {
-  max-width: 720px;
-  margin-top: 14px;
-}
 .foot {
   display: flex;
   flex-wrap: wrap;

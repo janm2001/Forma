@@ -3,6 +3,7 @@ import { daysBetween } from "../../../common/dates";
 import type { StoredDay } from "../builder/plan-context";
 import { isEasyDay } from "../builder/schedule";
 import { peakDays } from "../builder/specific-work";
+import { isRepeat, isReturning } from "../edits/notes";
 import { readWorkout } from "../paces/paces";
 import { demandOf } from "../workouts/demand";
 import { mainSet } from "../workouts/vary";
@@ -16,6 +17,8 @@ export function checkRepeats({ days, context }: ReviewedPlan): PlanCheck[] {
   const same = new Map<string, StoredDay[]>();
   for (const day of days) {
     if (isEasyDay(day.kind) || day.kind === "race" || day.kind === "tuneUp") continue;
+    // A repeat of a missed workout is the first one. One that days off made shorter has its reason.
+    if (isRepeat(day) || isReturning(day)) continue;
     const reps = mainSet(day.text, context.paces);
     if (reps) same.set(reps, [...(same.get(reps) ?? []), day]);
   }

@@ -139,9 +139,9 @@ The planner in `api/src/modules/planning` builds a complete dated plan from the 
 | `paces/` | `paces.ts` has percent of pace, controlled threshold, symbolic paces such as `@goal`, `@800m` or `@95% 10k`, and the pace for any race length. `legend.ts` says what each pace of a plan stands for. |
 | `workouts/` | `programs/` has one file of workouts per race, with their sources. `vary.ts` makes a smaller or other version of a workout that is already in the plan. `demand.ts` compares how demanding race pace sessions are. `library/` has more researched workouts per race, which only the athlete picks. `options.ts` lists the workouts the athlete can pick. |
 | `builder/` | `build-plan.ts` runs the steps. `weeks.ts` sets phases, weekly kilometres and the workouts of each week. `schedule.ts` finds the best weekdays, different from the week before, among layouts that respect recovery. `specific-work.ts` fills the race specific sessions once their dates are known and decides which one is the peak. `build-up.ts` makes a long run easier when nothing leads up to it. `place-workouts.ts` and `fill-week.ts` add the special block, easy days and the final days with their reasons. |
-| `edits/` | Changing or swapping days, new race times and an easier week |
+| `edits/` | Changing or swapping days, new race times and an easier week. `repeat-step.ts` brings a missed step back, `miss-workout.ts` and `sick-days.ts` use it, and `limit-weeks.ts` keeps the weeks after days off within 10%. `notes.ts` has the reasons these edits write, which later code reads to recognize them. |
 | `checks/` | `check-plan.ts` collects every rule or principle the finished plan misses |
-| `analysis/` | `completed.ts` says what happened on each past day and when next week should be easier. `fitness.ts` finds race times that recent races and threshold workouts point to. `gaps.ts` finds work that was missing for too long and a day for it. `catalog.ts` matches every workout with finished runs. `intensity.ts` has running time by effort and `recent-km.ts` what the imported runs show. `present-plan.ts` puts the answer together. |
+| `analysis/` | `completed.ts` says what happened on each past day and when next week should be easier. `fitness.ts` finds race times that recent races and threshold workouts point to. `gaps.ts` finds work that was missing for too long and a day for it. `sickness.ts` says which days are sick days or the first week back. `catalog.ts` matches every workout with finished runs. `intensity.ts` has running time by effort and `recent-km.ts` what the imported runs show. `present-plan.ts` puts the answer together. |
 | `storage/` | Turns database rows into plans and settings, and back |
 
 ### Rules to keep
@@ -174,6 +174,9 @@ The planner in `api/src/modules/planning` builds a complete dated plan from the 
 26. The race supportive phase of the 10K and the half marathon has speed close to its end, so a short phase keeps it. A race shorter than the goal race counts as speed.
 27. A warning about missing work follows the athlete's limits in `gaps.ts`. Its suggestion never adds kilometres, never causes a new warning in **Check** and never takes the only day with other work.
 28. In the race specific phase, race pace, work at about 95% and work at 105% each grow on their own. The most demanding race pace session is the peak, 20 to 28 days before the race, unless it is the last line of the list. It never comes first. Kept days hold their place, so a rebuild goes on where the athlete is.
+29. A missed workout repeats its step the next time, and the biggest step drops out. Nothing in the plan gets harder, and a day the athlete changed can only get easier. More than half of the reps counts as done.
+30. Sick days are kept in the plan settings, so a rebuild keeps them and the way back. The first week back has 70% of its kilometres and starts with two easy days. After more than 14 days the kilometres start again from there and the goal time changes too, with the old one kept as `goalBeforeS`. A goal the athlete sets replaces it.
+31. **Check** doesn't complain about less work in weeks with days off. The limit of rule 25 still holds there.
 
 Plans have two models. `TrainingPlan` has a state (draft, approved or archived), a revision and the settings: races, goal time, times the athlete can run now and weekly kilometres. Older plans still hold workout days, which are ignored. `PlanDay` is one day, or one part of a special block or a day with an evening run. They replace the proposed Race for now. A past block is a `TrainingBlock`. `TrainingSettings` is one row with the weekly kilometres, cross-training and the times the athlete can run now. The plan form and Settings both save it, and a plan keeps its own copy. PlannedSession remains the record of what was sent.
 
@@ -230,6 +233,8 @@ Past blocks are built in `api/src/modules/reviews`. Keep these rules:
 - A block with fewer than half of its weeks in Forma has no numbers and is skipped in comparisons. A week before the first imported run is unknown, not a week off.
 - A difference is shown from about 15%. It never names a cause. The conclusion and the ratings belong to the athlete.
 - A rating of a run is good, okay or bad. It changes no pace and no plan.
+- A predicted shape uses only runs from before the race: a race, then race pace, then threshold. `shape/shape-test.ts` predicts every finished race on each read. The athlete wants to see every prediction, so show the average error beside it and call it a rough guess until it beats one fixed guess over at least five races.
+- Never tune the prediction until it passes on the same races. With six races that only fits luck. Change the method for a coaching reason, and let new races test it.
 
 Use an in-app prompt on the next visit when a review is due. Derive period summaries on demand. Normalize different-length blocks by exposure, show incomplete weeks and count races once. Use confirmed set intent to attribute threshold or VO₂ work. Unclassified work stays separate. Display missing planned kilometres for time-only work as unknown rather than assuming a pace.
 

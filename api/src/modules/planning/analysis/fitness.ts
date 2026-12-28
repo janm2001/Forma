@@ -16,7 +16,7 @@ const leastChange = 0.01;
 const mostChange = 0.02;
 const askEveryDays = 28;
 
-const median = (values: number[]) => {
+export const median = (values: number[]) => {
   const sorted = [...values].sort((a, b) => a - b);
   const middle = Math.floor(sorted.length / 2);
   const [low = 0, high = 0] = [sorted[middle - 1] ?? sorted[middle], sorted[middle]];
@@ -24,7 +24,7 @@ const median = (values: number[]) => {
 };
 
 /** The 10K time a controlled threshold workout points to, from the usual percent for its reps. */
-function tenKFromThreshold(activity: ActivitySummary) {
+export function tenKFromThreshold(activity: ActivitySummary) {
   const work = activity.sets.find(({ main }) => main)?.work;
   // The pace of a treadmill is too uncertain, even when it was corrected.
   if (activity.intent !== "threshold" || activity.surface === "treadmill") return null;

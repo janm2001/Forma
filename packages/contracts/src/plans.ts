@@ -48,6 +48,13 @@ export type OtherRace = Exclude<PlannedRaceEntry, GoalRace>;
 export const lengthOf = (entry: PlannedRaceEntry): RaceLength =>
   entry.priority === "A" ? { distanceM: raceDistanceM[entry.race] } : entry.length;
 
+const sickPeriodSchema = z.strictObject({
+  from: z.iso.date(),
+  to: z.iso.date(),
+  // The goal time before a long illness changed it.
+  goalBeforeS: timeS.optional(),
+});
+export type SickPeriod = z.infer<typeof sickPeriodSchema>;
 const days = (from: string, to: string) => (Date.parse(to) - Date.parse(from)) / 86400000;
 export const planSettingsSchema = z
   // Older plans also stored workout days. They are ignored.
@@ -60,6 +67,8 @@ export const planSettingsSchema = z
     // Older plans have none.
     crossTraining: crossTrainingSchema.default(noCrossTraining),
     startsOn: z.iso.date(),
+    // Older plans have none.
+    sick: z.array(sickPeriodSchema).max(50).default([]),
   })
   .superRefine(({ races, startsOn, currentWeekKm, highestWeekKm }, context) => {
     const fail = (message: string) => context.addIssue({ code: "custom", message });
@@ -151,7 +160,7 @@ export type PlanWeek = z.infer<typeof planWeekSchema>;
 /** What became of a planned day. Rest and cross-training have none. */
 export const dayResultSchema = z.object({
   localDate: z.iso.date(),
-  status: z.enum(["done", "short", "changed", "missed"]),
+  status: z.enum(["done", "short", "changed", "missed", "sick"]),
   // The run behind it.
   activityId: z.uuid().nullable(),
   // Set when the workout was done on another day of the week.
@@ -169,6 +178,19 @@ export type DayResult = z.infer<typeof dayResultSchema>;
 /** Why the coming week could be easier. */
 const easierWeekSchema = z.object({ startsOn: z.iso.date(), reasons: z.array(z.string()).min(1) });
 export type EasierWeek = z.infer<typeof easierWeekSchema>;
+/** Missed workouts, each with the day that would repeat it. */
+const missedSchema = z.object({
+  workouts: z
+    .array(
+      z.object({
+        localDate: z.iso.date(),
+        title: z.string(),
+        back: z.object({ localDate: z.iso.date(), title: z.string(), replaces: z.string() }),
+      }),
+    )
+    .min(1),
+});
+export type Missed = z.infer<typeof missedSchema>;
 /** What recent races and threshold workouts say about the times you can run now. */
 export const fitnessCheckSchema = z.object({
   evidence: z.array(
@@ -234,6 +256,8 @@ export const plansSchema = z.object({
   // Weekly distance from imported runs, to fill in the form.
   recent: recentKmSchema.nullable(),
   easierWeek: easierWeekSchema.nullable(),
+  // Null while a draft is open.
+  missed: missedSchema.nullable(),
   // The most important one.
   gap: gapSchema.nullable(),
   // Null without saved race times.
@@ -266,3 +290,10 @@ export type AnswerFitness = z.infer<typeof answerFitnessSchema>;
 /** Approving and adjusting only need the plan as the athlete saw it. */
 export const approvePlanSchema = z.strictObject({ revision });
 export type ApprovePlan = z.infer<typeof approvePlanSchema>;
+export const missDaySchema = z.strictObject({ revision, localDate: z.iso.date() });
+export type MissDay = z.infer<typeof missDaySchema>;
+/** The first and the last day without running. */
+export const markSickSchema = z
+  .strictObject({ revision, from: z.iso.date(), to: z.iso.date() })
+  .refine(({ from, to }) => from <= to, { error: "The last sick day can’t be before the first." });
+export type MarkSick = z.infer<typeof markSickSchema>;

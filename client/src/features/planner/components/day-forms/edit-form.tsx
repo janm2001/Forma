@@ -60,10 +60,6 @@ export function EditForm({
         <label className={shared.field}>
           Or write it
           <textarea {...register("text")} rows={3} maxLength={1500} spellCheck={false} />
-          <small>
-            Paces can be @goal, @threshold, @10k, @95% 10k or @3:20/km. All but the last one change
-            with your race times.
-          </small>
         </label>
       )}
       <KindField registration={register("kind")} kind={kind} isPart={day.kind === "block"} />

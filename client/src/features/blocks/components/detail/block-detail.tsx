@@ -1,4 +1,4 @@
-import type { Block } from "@forma/contracts";
+import type { Block, ShapeTest } from "@forma/contracts";
 import Link from "next/link";
 import { day, pace, plural } from "@/features/library";
 import { paceLabels } from "@/shared/utils/race-time";
@@ -7,9 +7,10 @@ import styles from "../blocks.module.css";
 import { BlockForm } from "../form/block-form";
 import { Comparison } from "./comparison";
 import { MissingRuns } from "./missing-runs";
+import { Shape } from "./shape";
 import { Weeks } from "./weeks";
 
-export function BlockDetail({ block }: { block: Block }) {
+export function BlockDetail({ block, test }: { block: Block; test: ShapeTest | null }) {
   const { id, name, race, raceOn, startsOn, timeS, weeks, runsFrom } = block;
   return (
     <>
@@ -30,6 +31,7 @@ export function BlockDetail({ block }: { block: Block }) {
       </header>
       <MissingRuns block={block} />
       <Comparison block={block} />
+      <Shape block={block} test={test} />
       <h2>My conclusion</h2>
       <BlockForm id={id} initial={block} />
       {runsFrom && <Weeks weeks={weeks} runsFrom={runsFrom} />}

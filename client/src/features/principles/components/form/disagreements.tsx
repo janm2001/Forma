@@ -26,12 +26,7 @@ export function Disagreements({ entry }: { entry: JournalEntry }) {
           </li>
         ))}
       </ul>
-      {blocking && (
-        <p className={shared.warning}>
-          Both are on. Plans follow your approach first, then John Davis, Renato Canova and Marius
-          Bakken.
-        </p>
-      )}
+      {blocking && <p className={shared.warning}>Both are on.</p>}
     </div>
   );
 }

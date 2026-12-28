@@ -92,6 +92,7 @@ export function PlanView({ plan, plans, day }: { plan: Plan; plans: Plans; day: 
           plan={plan}
           parts={days.filter(({ localDate }) => localDate === date)}
           today={today}
+          hasDraft={!!plans.draft}
           unit={unit}
           next={days.find((item) => item.localDate > date && item.part === 1 && !isEasyDay(item))}
           onDirty={setDirty}

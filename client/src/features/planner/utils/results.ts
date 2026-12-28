@@ -6,4 +6,5 @@ export const resultLabels: Record<DayResult["status"], { sign: string; name: str
   short: { sign: "◐", name: "Cut short" },
   changed: { sign: "≠", name: "Changed" },
   missed: { sign: "×", name: "Missed" },
+  sick: { sign: "+", name: "Sick" },
 };

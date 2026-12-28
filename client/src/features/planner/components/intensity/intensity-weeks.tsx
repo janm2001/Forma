@@ -13,18 +13,11 @@ export function IntensityWeeks({ plan }: { plan: Plan }) {
     1,
     ...weeks.flatMap(({ planned, done }) => [totalS(planned), done ? totalS(done) : 0]),
   );
-  const hasDone = weeks.some(({ done }) => done);
   return (
     <details className={`${shared.section} ${styles.intensity}`}>
       <summary>
         <h2>Intensity</h2>
-        <span>Running time by effort, week by week</span>
       </summary>
-      <p className={styles.explain}>
-        Easy includes warm-up, recoveries and cool-down. Threshold is from 85% up to 10K pace. Race
-        pace is within 2% of your goal. Faster includes hills and strides.
-        {hasDone && " Where you have run, the lower bar and the second number show what you did."}
-      </p>
       <table className={styles.effortTable}>
         <thead>
           <tr>
