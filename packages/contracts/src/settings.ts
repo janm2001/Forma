@@ -24,6 +24,7 @@ export const trainingSettingsSchema = z
     // When the athlete last used or declined suggested times.
     fitnessAnsweredOn: z.iso.date().optional(),
     gapsAnsweredOn: gapAnswersSchema.optional(),
+    missedAnsweredOn: z.iso.date().optional(),
   })
   .refine(({ currentWeekKm, highestWeekKm }) => highestWeekKm >= currentWeekKm, highestBelowNow);
 export type TrainingSettings = z.infer<typeof trainingSettingsSchema>;

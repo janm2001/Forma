@@ -32,10 +32,6 @@ export function TimesForm({ plan, onClose }: { plan: Plan; onClose: () => void }
   return (
     <FormProvider {...form}>
       <form onSubmit={save}>
-        <p>
-          Every coming workout gets new paces. Past days stay as they were. Settings keeps these
-          times too.
-        </p>
         <div className={styles.fields}>
           <TimeField name="goalTime" label="Goal time" required />
           <TimesFields />

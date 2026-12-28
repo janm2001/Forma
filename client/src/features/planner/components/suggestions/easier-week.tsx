@@ -12,10 +12,7 @@ export function EasierWeek({ plan, week }: { plan: Plan; week: NonNullable<Plans
     <section className={styles.suggestion} aria-label="Easier week">
       <div>
         <h2>An easier week from {shortDate(week.startsOn)}?</h2>
-        <p>
-          In the last 7 days {week.reasons.join(", and ")}. An easier week has 15% fewer easy
-          kilometres and 20% fewer reps. It opens as a draft for you to approve.
-        </p>
+        <p>In the last 7 days {week.reasons.join(", and ")}.</p>
         {error && (
           <p role="alert" className={shared.warning}>
             {error}

@@ -94,8 +94,14 @@
 @media (max-width: 960px) {
   .labelled,
   .labelled .art {
-    height: 111px;
+    height: clamp(128px, 33vw, 152px);
     min-height: 0;
+  }
+  .labelled {
+    align-items: flex-start;
+  }
+  .labelled > :first-child {
+    padding-top: 18px;
   }
   .labelled h1 {
     margin-top: 8px;
@@ -106,6 +112,12 @@
   }
   .labelled .art {
     width: 47%;
+  }
+  .labelled .art svg {
+    align-self: end;
+    width: 100%;
+    max-width: 296px;
+    height: auto;
   }
   .label {
     gap: 7px;

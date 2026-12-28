@@ -12,12 +12,7 @@ export function BlockForm({ id, initial }: { id: string; initial: BlockEdit }) {
     <form className={styles.form} aria-label="Block" onSubmit={save}>
       <label className={styles.conclusion}>
         What went well, and what went wrong?
-        <textarea
-          {...form.register("conclusion")}
-          rows={5}
-          maxLength={6000}
-          placeholder="What would you do again, and what would you change?"
-        />
+        <textarea {...form.register("conclusion")} rows={5} maxLength={6000} />
       </label>
       <BlockFields form={form} />
       <div className={styles.foot}>

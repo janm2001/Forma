@@ -36,12 +36,7 @@ export function WorkoutLibrary({ tab, year }: { tab?: string; year?: string }) {
         </p>
       )}
       {isPending && <p className={styles.empty}>Loading your workouts…</p>}
-      {library?.total === 0 && (
-        <p className={styles.empty}>
-          No runs yet. Import new runs reads the last 90 days from Garmin Connect. Import last year
-          reads 12 months.
-        </p>
-      )}
+      {library?.total === 0 && <p className={styles.empty}>No runs yet.</p>}
       {library && (
         <>
           <LibraryTabs groups={groups} current={current} />

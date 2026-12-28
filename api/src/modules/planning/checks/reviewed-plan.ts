@@ -1,7 +1,9 @@
 import type { PlanSettings, Principle } from "@forma/contracts";
 import { monday } from "../../../common/dates";
+import { isSickOn } from "../analysis/sickness";
 import { type PlanContext, planContext, type StoredDay } from "../builder/plan-context";
 import { counts } from "../builder/schedule";
+import { isReturning } from "../edits/notes";
 
 /** A finished plan, prepared for every check. */
 export interface ReviewedPlan {
@@ -28,3 +30,6 @@ export function reviewPlan(
 }
 
 export const isFull = (week: StoredDay[]) => week.filter(({ part }) => part === 1).length === 7;
+/** Days off are a reason to do less, in that week and on the way back. */
+export const hasDaysOff = (week: StoredDay[], settings: PlanSettings) =>
+  week.some((day) => isSickOn(settings, day.localDate) || isReturning(day));

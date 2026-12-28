@@ -30,11 +30,7 @@ export function PeriodSummary({ period, weekly = false }: { period: Period; week
               <b>{duration(sport.durationS)}</b>
             </div>
           ))}
-          {period.incomplete && (
-            <p className={shared.note}>
-              Some measurements are missing. Totals include available values only.
-            </p>
-          )}
+          {period.incomplete && <p className={shared.note}>Some measurements are missing.</p>}
           <div className={shared.foot}>
             <ActivityLink period={weekly ? "week" : "month"} count={count} />
           </div>

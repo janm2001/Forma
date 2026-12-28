@@ -17,10 +17,9 @@ export function KindField({
   function describe() {
     if (isPart && kind !== "block") return "This replaces both workouts of the special block.";
     if (kind === "rest") return "This removes every run of the day.";
-    if (kind === "cross")
-      return "Only the time counts, such as 45min easy. The sport comes from your plan.";
-    return "This decides how many easy days should follow.";
+    return null;
   }
+  const effect = describe();
   return (
     <label className={styles.field}>
       Counts as
@@ -34,7 +33,7 @@ export function KindField({
             </option>
           ))}
       </select>
-      <small>{describe()}</small>
+      {effect && <small>{effect}</small>}
     </label>
   );
 }

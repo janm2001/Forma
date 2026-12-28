@@ -1,6 +1,6 @@
 import { useController } from "react-hook-form";
 import type { PrincipleControl } from "../../schemas/principle-form";
-import { subjectHints } from "../../utils/labels";
+import { subjectUnits } from "../../utils/labels";
 import { subjectOf } from "../../utils/rules";
 import { PhaseFields } from "./phase-fields";
 import { RecoveryFields } from "./recovery-fields";
@@ -10,7 +10,7 @@ import { WorkoutListField } from "./workout-list-field";
 
 export function RuleEditor({ control }: { control: PrincipleControl }) {
   const { value: rule, onChange, ref } = useController({ control, name: "rule" }).field;
-  const hint = rule && subjectHints[subjectOf(rule)];
+  const unit = rule && subjectUnits[subjectOf(rule)];
   return (
     <>
       <SubjectField
@@ -32,7 +32,7 @@ export function RuleEditor({ control }: { control: PrincipleControl }) {
         // A different kind of rule starts with fresh fields.
         <PhaseFields key={rule.affects} rule={rule} onChange={onChange} />
       )}
-      {hint && <p className={styles.hint}>{hint}</p>}
+      {unit && <p className={styles.hint}>{unit}</p>}
     </>
   );
 }

@@ -15,8 +15,7 @@ export function Classify({ variation, library }: { variation: Variation; library
         What was the intended effort?
       </h3>
       <p>
-        Garmin recorded the reps but no target. Your choice applies to{" "}
-        {sessions.length === 1 ? "this session" : `all ${sessions.length} sessions`}.
+        Applies to {sessions.length === 1 ? "this session" : `all ${sessions.length} sessions`}.
       </p>
       {/* biome-ignore lint/a11y/useSemanticElements: a fieldset cannot be a wrapping flex row in Safari */}
       <div role="group" aria-labelledby="effort">

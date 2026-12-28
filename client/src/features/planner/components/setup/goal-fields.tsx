@@ -12,7 +12,6 @@ export function GoalFields() {
   return (
     <fieldset>
       <legend>A race</legend>
-      <p>The race everything is planned for.</p>
       <div className={styles.fields}>
         <NameField name="goal.name" />
         <label className={styles.field}>

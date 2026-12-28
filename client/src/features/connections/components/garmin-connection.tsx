@@ -15,7 +15,6 @@ export function GarminConnection({ health }: { health: Health | null }) {
   return (
     <Connection
       name="Garmin Connect"
-      purpose="Imports your runs with their laps. Forma never writes to Garmin."
       state={problem ? "problem" : check.isSuccess ? "ok" : "unknown"}
       status={
         check.isPending ? "Checking…" : (problem ?? (check.isSuccess ? "Connected" : "Not checked"))

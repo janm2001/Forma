@@ -27,7 +27,7 @@ export function PrincipleForm({
 }) {
   const { active, revision } = entry;
   const { form, failure, pending, save, remove } = usePrincipleForm({ entry, onSaved, onRemoved });
-  const { isDirty, dirtyFields } = form.formState;
+  const { isDirty } = form.formState;
   const hasRule = !!form.watch("rule");
   useEffect(() => {
     onDirty(isDirty);
@@ -54,7 +54,7 @@ export function PrincipleForm({
         aria-label="Principle"
         rows={3}
         maxLength={6000}
-        placeholder="Write what you want in your training, and why."
+        placeholder="Principle"
       />
       <RacesField control={form.control} />
       <RuleEditor control={form.control} />
@@ -66,8 +66,6 @@ export function PrincipleForm({
           failure={failure}
           pending={pending}
           dirty={isDirty}
-          // Only the rule reaches a plan, so new numbers in the text alone would change nothing.
-          onlyText={hasRule && !!dirtyFields.text && !dirtyFields.rule}
           active={active}
           hasRule={hasRule}
           onReload={onReload}

@@ -18,10 +18,7 @@ export function RunLaps({
       {main && <RepSummary main={main} />}
       {activity.leftOut && (
         <p>
-          {activity.intent
-            ? "You ran this with a slower group, so only the kilometres count. Choose another type"
-            : "These reps are slower than 4:00/km, so only the kilometres count. Choose a type"}{" "}
-          below to keep the workout in your history.
+          {activity.intent ? "Slower group" : "Slower than 4:00/km"}. Only the kilometres count.
         </p>
       )}
       {main && <RepChart activity={activity} main={main} segments={segments} />}

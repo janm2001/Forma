@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { intentSchema, ratingSchema } from "./activities";
-import { plannedRaceSchema } from "./races";
+import { paceRaceSchema, plannedRaceSchema } from "./races";
 
 const blockFields = z.strictObject({
   name: z.string().trim().min(1).max(120),
@@ -69,6 +69,27 @@ const blockNumbersSchema = z.object({
 });
 export type BlockNumbers = z.infer<typeof blockNumbersSchema>;
 
+/** The time that the training before the race pointed to, and what says so. */
+const blockShapeSchema = z.object({
+  timeS: z.int(),
+  basis: z.discriminatedUnion("kind", [
+    z.object({ kind: z.literal("race"), race: paceRaceSchema, localDate: z.iso.date() }),
+    z.object({ kind: z.enum(["racePace", "threshold"]), workouts: z.int() }),
+  ]),
+});
+export type BlockShape = z.infer<typeof blockShapeSchema>;
+/** How good these predictions are, from every race that has training before it. */
+const shapeTestSchema = z.object({
+  races: z.int(),
+  leastRaces: z.int(),
+  // Average error, such as 0.017. The guess always expects the same shape.
+  error: z.number().nullable(),
+  guessError: z.number().nullable(),
+  // Whether the predictions beat the guess over enough races.
+  passed: z.boolean(),
+});
+export type ShapeTest = z.infer<typeof shapeTestSchema>;
+
 export const blockSchema = blockFields.extend({
   id: z.uuid(),
   revision: z.int().positive(),
@@ -77,6 +98,8 @@ export const blockSchema = blockFields.extend({
   runsFrom: z.iso.date().nullable(),
   // Null when fewer than half of its weeks have runs.
   numbers: blockNumbersSchema.nullable(),
+  // Null with too little training before the race, or without race times in Settings.
+  shape: blockShapeSchema.nullable(),
   // The older block it is compared with, and what clearly differs.
   comparison: z.object({ name: z.string(), differences: z.array(z.string()) }).nullable(),
 });
@@ -84,6 +107,8 @@ export type Block = z.infer<typeof blockSchema>;
 export const blocksSchema = z.object({
   // The newest race first.
   blocks: z.array(blockSchema),
+  // Null without race times in Settings.
+  shapeTest: shapeTestSchema.nullable(),
   // Races that are in no block yet, with the values of a new one.
   races: z.array(blockFields),
 });

@@ -1,5 +1,5 @@
 import type { Block } from "@forma/contracts";
-import { day, ImportText, plural, useImport } from "@/features/library";
+import { ImportText, plural, useImport } from "@/features/library";
 import { missingWeeks } from "../../utils/block-view";
 import shared from "../blocks.module.css";
 import styles from "./detail.module.css";
@@ -16,9 +16,8 @@ export function MissingRuns({ block }: { block: Block }) {
         {weeks > 0 && (
           <p>
             {block.runsFrom
-              ? `Your runs in Forma start on ${day(block.runsFrom, true)}, so the first ${plural(weeks, "week")} of this block ${weeks === 1 ? "is" : "are"} missing.`
-              : "Forma has no runs from this block."}{" "}
-            Older runs never change your paces or your plan.
+              ? `The first ${plural(weeks, "week")} of this block ${weeks === 1 ? "is" : "are"} missing.`
+              : "No runs from this block."}
           </p>
         )}
         {isShown && <ImportText status={status} />}

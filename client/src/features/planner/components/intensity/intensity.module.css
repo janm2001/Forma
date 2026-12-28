@@ -23,11 +23,6 @@
 .intensity [data-zone="faster"] {
   background: var(--effort-faster);
 }
-.explain {
-  max-width: 860px;
-  margin: 10px 0 14px;
-  color: var(--muted);
-}
 .effortTable {
   width: 100%;
   border-spacing: 0;

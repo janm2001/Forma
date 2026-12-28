@@ -29,6 +29,7 @@ function settingsFor(race: PlannedRace, values: TrainingSettings, today: string)
     highestWeekKm,
     crossTraining,
     startsOn: today,
+    sick: [],
   };
 }
 

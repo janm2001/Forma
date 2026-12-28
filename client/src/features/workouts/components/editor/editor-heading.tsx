@@ -18,7 +18,7 @@ export function EditorHeading({
       </div>
       {session && (
         <div className={styles.row}>
-          <p>Loaded revision {session.revision}. Changes apply to this run.</p>
+          <p>Revision {session.revision}</p>
           <button type="button" onClick={onNew}>
             New workout
           </button>

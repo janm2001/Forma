@@ -30,9 +30,6 @@ export function OpenRaces({ races }: Pick<Blocks, "races">) {
   return (
     <>
       <h2>Was one of these an A race?</h2>
-      <p>
-        A block starts 16 weeks before its race, or after your last A race. You can change that.
-      </p>
       {failure && (
         <p role="alert" className={styles.warning}>
           {failure}

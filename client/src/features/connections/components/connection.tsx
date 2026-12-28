@@ -5,14 +5,12 @@ type State = "ok" | "problem" | "unknown";
 
 export function Connection({
   name,
-  purpose,
   state,
   status,
   help,
   children,
 }: {
   name: string;
-  purpose: string;
   state: State;
   status: string;
   // Only shown while something needs fixing.
@@ -28,7 +26,6 @@ export function Connection({
             {status}
           </span>
         </div>
-        <p>{purpose}</p>
       </div>
       {children}
       {state === "problem" && help && <div className={styles.help}>{help}</div>}

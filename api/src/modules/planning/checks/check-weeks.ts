@@ -4,7 +4,7 @@ import { counts } from "../builder/schedule";
 import { layWeeks, mostAfter } from "../builder/weeks";
 import { durationOf, readWorkout, runningM } from "../paces/paces";
 import { isOnSide } from "./read-training";
-import { isFull, type ReviewedPlan } from "./reviewed-plan";
+import { hasDaysOff, isFull, type ReviewedPlan } from "./reviewed-plan";
 import { plural } from "./wording";
 
 type Context = ReviewedPlan["context"];
@@ -86,7 +86,7 @@ export function checkWeeks({ weeks, context }: ReviewedPlan): PlanCheck[] {
     const isCut = start < settings.startsOn;
     const localDate = isCut ? settings.startsOn : start;
     const messages = [
-      ...(isFull(week)
+      ...(isFull(week) && !hasDaysOff(week, settings)
         ? [
             ...checkTarget(week, wantedKm.get(start) ?? 0, context),
             ...checkHardDays(week, context),

@@ -17,6 +17,7 @@ import { editDay } from "../edits/edit-day";
 import { distanceOf } from "../paces/paces";
 import { namedWorkouts } from "../workouts/options";
 import { stimuliOfRun } from "./run-stimuli";
+import { isRecoveringOn } from "./sickness";
 
 /** The athlete's own limits. No study gives exact ones. The first gap in this order is shown. */
 const limits: { stimulus: Stimulus; days: number; phases: Phase[] }[] = [
@@ -140,6 +141,8 @@ export function findGap(input: Input): OpenGap | null {
   const context = planContext(settings, principles);
   const phase = days.find(({ localDate }) => localDate === today)?.phase;
   if (!phase || daysBetween(today, context.goal.localDate) < taperDays) return null;
+  // Coming back from an illness comes before missing work.
+  if (isRecoveringOn(settings, today)) return null;
   const soon = days.filter(
     ({ localDate }) => localDate >= today && localDate <= offset(today, soonDays),
   );

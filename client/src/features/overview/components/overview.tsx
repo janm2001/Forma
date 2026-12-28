@@ -3,7 +3,7 @@
 // The styles that several areas share load first, so an area can change them.
 import "./overview.module.css";
 
-import { GapWarning } from "@/features/planner";
+import { GapWarning, MissedWorkouts } from "@/features/planner";
 import { useSync } from "@/shared/hooks/use-sync";
 import type { PeriodKey } from "../utils/format";
 import { ActivityLog } from "./activity-log/activity-log";
@@ -34,6 +34,7 @@ export function Overview({ period, sport }: { period?: PeriodKey; sport?: string
         data && <ActivityLog period={period} data={data[period]} sport={sport} />
       ) : (
         <>
+          <MissedWorkouts />
           <GapWarning />
           <Agenda week={data?.week} />
           {data && (

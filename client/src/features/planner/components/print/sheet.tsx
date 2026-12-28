@@ -34,7 +34,6 @@ export function Sheet({ plan }: { plan: Plan }) {
     <div className={styles.page}>
       <div className={styles.actions}>
         <Link href={isDraft ? "/planner" : "/planner?plan=approved"}>Back to the planner</Link>
-        <p>Choose Save as PDF as the printer. Turn off headers and footers if you see them.</p>
         <button type="button" onClick={() => window.print()}>
           Save as PDF ↗
         </button>

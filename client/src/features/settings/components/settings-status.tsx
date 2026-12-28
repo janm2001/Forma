@@ -35,11 +35,10 @@ export function SettingsStatus({
         <p>Unsaved changes</p>
       ) : isSaved ? (
         <p>
-          Saved. The next plan you build uses this.{" "}
-          <Link href="/planner?view=setup">Build a new draft ↗</Link>
+          Saved. <Link href="/planner?view=setup">Build a new draft ↗</Link>
         </p>
       ) : (
-        hasValues && <p>Filled in from what Forma knows. Save to keep it.</p>
+        hasValues && <p>Not saved yet.</p>
       )}
     </div>
   );

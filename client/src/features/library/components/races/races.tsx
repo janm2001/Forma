@@ -21,9 +21,7 @@ export function Races() {
       {data.races.length ? (
         <RaceTable items={data.races} />
       ) : (
-        <p className={styles.empty}>
-          No races yet. Forma finds them by comparing your runs with the times in Settings.
-        </p>
+        <p className={styles.empty}>No races yet.</p>
       )}
       {failure && (
         <p role="alert" className={styles.warning}>
@@ -33,10 +31,6 @@ export function Races() {
       {data.possible.length > 0 && (
         <>
           <h2>Were these races?</h2>
-          <p>
-            A race distance without reps, at most 10% slower than your time in Settings. Open a run
-            to give it another type.
-          </p>
           <RaceTable
             items={data.possible}
             action={(run) => (

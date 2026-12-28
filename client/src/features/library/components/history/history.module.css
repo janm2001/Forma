@@ -26,9 +26,6 @@
     sans-serif;
   color: var(--ink);
 }
-.caution {
-  font-size: 14px;
-}
 @media (max-width: 960px) {
   .latest strong {
     font-size: 46px;

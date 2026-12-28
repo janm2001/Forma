@@ -10,13 +10,11 @@ import { Evidence } from "./evidence";
 export function NewTimesForm({
   fitness,
   timesS,
-  isDraft,
   pending,
   onAnswer,
 }: {
   fitness: FitnessCheck;
   timesS: RaceTimes;
-  isDraft: boolean;
   pending: boolean;
   onAnswer: (timesS: RaceTimes | null) => void;
 }) {
@@ -29,12 +27,6 @@ export function NewTimesForm({
     <FormProvider {...form}>
       <form onSubmit={form.handleSubmit(({ times }) => onAnswer(times))}>
         <Evidence fitness={fitness} />
-        <p>
-          Correct a time if you know the official one.{" "}
-          {isDraft
-            ? "Every coming workout in this draft gets new paces."
-            : "Your approved plan stays as it is. The new paces open as a draft."}
-        </p>
         <div className={styles.fields}>
           <TimesFields />
         </div>

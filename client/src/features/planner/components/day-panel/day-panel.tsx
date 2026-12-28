@@ -2,8 +2,8 @@ import type { Plan, PlanDay } from "@forma/contracts";
 import { useState } from "react";
 import { usePlanChange } from "../../api/queries";
 import type { Unit } from "../../utils/amounts";
-import { dayDate } from "../../utils/dates";
-import { dayTitle, headline } from "../../utils/titles";
+import { addDays, dayDate } from "../../utils/dates";
+import { dayTitle, headline, isEasyDay } from "../../utils/titles";
 import { EditForm } from "../day-forms/edit-form";
 import { SwapForm } from "../day-forms/swap-form";
 import shared from "../planner.module.css";
@@ -12,16 +12,21 @@ import { BlockWorkout } from "./block-workout";
 import { DayActions } from "./day-actions";
 import styles from "./day-panel.module.css";
 import { DaySummary } from "./day-summary";
+import { MissButton } from "./miss-button";
 import { NextWorkout } from "./next-workout";
 import { PlannedWorkout } from "./planned-workout";
 import { Reasons } from "./reasons";
 import { TodayLinks } from "./today-links";
+
+/** The days around today that can be missed. */
+const missDays = 14;
 
 export function DayPanel({
   plan,
   parts,
   today,
   next,
+  hasDraft,
   unit,
   onDirty,
   onSelect,
@@ -31,6 +36,7 @@ export function DayPanel({
   parts: PlanDay[];
   today: string;
   next?: PlanDay;
+  hasDraft: boolean;
   unit: Unit;
   onDirty: (dirty: boolean) => void;
   onSelect: (date: string) => void;
@@ -47,6 +53,15 @@ export function DayPanel({
   const isDraft = plan.state === "DRAFT";
   const canChange = isDraft && kind !== "race" && localDate >= today;
   const result = plan.results.find((item) => item.localDate === localDate);
+  // One draft at a time, so an open one has to be finished first.
+  const canMiss =
+    (isDraft || !hasDraft) &&
+    !isEasyDay(day) &&
+    kind !== "race" &&
+    localDate >= addDays(today, -missDays) &&
+    localDate <= addDays(today, missDays) &&
+    result?.status !== "done" &&
+    result?.status !== "sick";
   const edited = parts.some((part) => part.edited);
   const status = edited ? "Changed by you" : isDraft ? "Draft" : "Planned";
   function close() {
@@ -78,6 +93,7 @@ export function DayPanel({
           onSwap={() => setForm("swap")}
         />
       )}
+      {canMiss && !form && <MissButton plan={plan} day={day} isPast={localDate < today} />}
       {form === "swap" && (
         <SwapForm
           plan={plan}

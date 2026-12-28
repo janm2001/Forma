@@ -5,12 +5,7 @@ import styles from "./detail.module.css";
 
 /** The numbers of a block, and what clearly differs from the one before it. */
 export function Comparison({ block: { numbers, comparison } }: { block: Block }) {
-  if (!numbers)
-    return (
-      <p className={shared.empty}>
-        Forma has fewer than half of these weeks, so it can’t compare this block.
-      </p>
-    );
+  if (!numbers) return <p className={shared.empty}>Too few weeks to compare. </p>;
   const { threshold, racePace, faster, thresholdRepM, lightWeeks, races } = numbers;
   const facts = [
     [
@@ -50,9 +45,6 @@ export function Comparison({ block: { numbers, comparison } }: { block: Block })
           ) : (
             <p>No clear differences.</p>
           )}
-          <p className={styles.caution}>
-            These are differences, not causes. Weather, the course and your health count too.
-          </p>
         </>
       )}
     </>

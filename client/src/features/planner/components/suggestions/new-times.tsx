@@ -12,11 +12,9 @@ import styles from "./suggestions.module.css";
 export function NewTimes({
   fitness,
   suggestion,
-  isDraft,
 }: {
   fitness: FitnessCheck;
   suggestion: NonNullable<FitnessCheck["suggestion"]>;
-  isDraft: boolean;
 }) {
   const { pending, error, run } = usePlanChange();
   const settings = useSettingsCache();
@@ -70,7 +68,6 @@ export function NewTimes({
         <NewTimesForm
           fitness={fitness}
           timesS={suggestion.timesS}
-          isDraft={isDraft}
           pending={pending}
           onAnswer={answer}
         />

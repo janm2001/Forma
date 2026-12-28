@@ -27,7 +27,7 @@ export function describeEffect(
   }
   if (!races.includes(race))
     return `This changes nothing in ${plan}, because it is for other races.`;
-  return `${steps[step]} would change nothing in ${plan}. Another principle or Forma’s own rules already decide the same.`;
+  return `${steps[step]} would change nothing in ${plan}.`;
 }
 
 const most = 4;

@@ -9,10 +9,6 @@ import { OpenRaces } from "./open-races";
 export function BlockList({ data: { blocks, races } }: { data: Blocks }) {
   return (
     <>
-      <p className={styles.intro}>
-        A block is the training that led to one A race. The numbers come from your runs. What worked
-        is for you to say.
-      </p>
       {blocks.length > 0 ? (
         <table className={styles.table}>
           <thead>
@@ -34,12 +30,11 @@ export function BlockList({ data: { blocks, races } }: { data: Blocks }) {
           </tbody>
         </table>
       ) : (
-        <p className={styles.empty}>No blocks yet. Add one from a race below.</p>
+        <p className={styles.empty}>No blocks yet.</p>
       )}
       {races.length > 0 && <OpenRaces races={races} />}
       <h2>A race without a watch</h2>
       <p>
-        Enter the race, its dates and what you remember.{" "}
         <Link href={blockHref(newItem)}>Add an older block ↗</Link>
       </p>
     </>

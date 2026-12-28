@@ -31,12 +31,7 @@ export function VariationDetail({
         <h3 className={shared.mono}>Last note</h3>
         <p>{lastNote ?? "No notes yet. Open a session to add one."}</p>
       </div>
-      {partials > 0 && (
-        <p>
-          {plural(partials, "partial session")} counted separately from{" "}
-          {plural(completions, "completion")}.
-        </p>
-      )}
+      {partials > 0 && <p>{plural(partials, "partial session")}</p>}
     </aside>
   );
 }
